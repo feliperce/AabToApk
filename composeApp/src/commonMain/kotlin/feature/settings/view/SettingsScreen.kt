@@ -37,10 +37,12 @@ fun SettingsScreen(
 
     val settingsUiState by settingsViewModel.settingsState.collectAsState()
 
-    var settingsFormData by remember { mutableStateOf(SettingsFormData()) }
+    val settingsFormData = settingsUiState.settingsFormData
 
     val onFormDataChange: (SettingsFormData) -> Unit = { newFormData ->
-        settingsFormData = newFormData
+        settingsViewModel.sendIntent(
+            SettingsIntent.UpdateFormData(newFormData)
+        )
         settingsViewModel.sendIntent(
             SettingsIntent.ValidateForm(newFormData)
         )
@@ -57,11 +59,13 @@ fun SettingsScreen(
 
     LaunchedEffect(settingsUiState.settingsData) {
         settingsUiState.settingsData?.let {
-            settingsFormData = settingsFormData.copy(
+            val newFormData = settingsFormData.copy(
                 adbPath = it.adbPath,
                 outputApksPath = it.outputPath,
                 buildToolsPath = it.buildToolsPath
             )
+            settingsViewModel.sendIntent(SettingsIntent.UpdateFormData(newFormData))
+            settingsViewModel.sendIntent(SettingsIntent.ValidateForm(newFormData))
         }
     }
 

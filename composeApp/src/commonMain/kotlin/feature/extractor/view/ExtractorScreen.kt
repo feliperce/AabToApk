@@ -37,7 +37,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import feature.extractor.mapper.KeystoreDto
+import feature.extractor.model.Keystore
 import feature.extractor.model.ExtractorFormData
 import feature.extractor.model.ExtractorFormDataCallback
 import feature.extractor.state.ExtractorIntent
@@ -185,9 +185,9 @@ fun ExtractorScreen(snackbarHostState: SnackbarHostState) {
         }
     }
 
-    LaunchedEffect(extractorUiState.keystoreDto) {
+    LaunchedEffect(extractorUiState.keystore) {
         extractorFormData = extractorFormData.copy(
-            keystoreDto = extractorUiState.keystoreDto
+            keystore = extractorUiState.keystore
         )
     }
 
@@ -206,8 +206,8 @@ fun ExtractorScreen(snackbarHostState: SnackbarHostState) {
     )
 
     val extractorFormDataCallback = ExtractorFormDataCallback(
-        onKeystoreSpinnerItemChanged = { keystoreDto ->
-            extractorViewModel.sendIntent(ExtractorIntent.UpdateKeystoreDto(keystoreDto))
+        onKeystoreSpinnerItemChanged = { keystore ->
+            extractorViewModel.sendIntent(ExtractorIntent.UpdateKeystore(keystore))
         },
         onKeystoreRemoveClick = {
             extractorViewModel.sendIntent(ExtractorIntent.SetShowKeystoreRemoveDialog(true))
@@ -219,16 +219,16 @@ fun ExtractorScreen(snackbarHostState: SnackbarHostState) {
 
     if (showKeystoreRemoveDialog) {
         KeystoreRemovalDialog(
-            keystoreName = extractorFormData.keystoreDto.name,
+            keystoreName = extractorFormData.keystore.name,
             onDismiss = { 
                 extractorViewModel.sendIntent(ExtractorIntent.SetShowKeystoreRemoveDialog(false))
             },
             onPositiveButtonClick = {
                 extractorViewModel.sendIntent(
-                    ExtractorIntent.RemoveKeystore(extractorFormData.keystoreDto)
+                    ExtractorIntent.RemoveKeystore(extractorFormData.keystore)
                 )
                 extractorViewModel.sendIntent(
-                    ExtractorIntent.UpdateKeystoreDto(KeystoreDto())
+                    ExtractorIntent.UpdateKeystore(Keystore())
                 )
                 extractorViewModel.sendIntent(ExtractorIntent.SetShowKeystoreRemoveDialog(false))
             }
@@ -241,7 +241,7 @@ fun ExtractorScreen(snackbarHostState: SnackbarHostState) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         ExtractorContent(
-            keystoreDtoList = extractorUiState.keystoreDtoList,
+            keystoreList = extractorUiState.keystoreList,
             extractorFormData = extractorFormData,
             extractorFormDataCallback = extractorFormDataCallback,
             onFormDataChange = onFormDataChange,
@@ -254,19 +254,19 @@ fun ExtractorScreen(snackbarHostState: SnackbarHostState) {
                     )
                 )
 
-                extractorFormData.keystoreDto.let { keystoreDto ->
-                    if (keystoreDto.name.isNotEmpty()) {
-                        val existingKeystore = extractorUiState.keystoreDtoList.find { it.name == keystoreDto.name }
+                extractorFormData.keystore.let { keystore ->
+                    if (keystore.name.isNotEmpty()) {
+                        val existingKeystore = extractorUiState.keystoreList.find { it.name == keystore.name }
 
-                        val keystoreToSave = if (existingKeystore != null && keystoreDto.id == null) {
-                            keystoreDto.copy(id = existingKeystore.id)
+                        val keystoreToSave = if (existingKeystore != null && keystore.id == null) {
+                            keystore.copy(id = existingKeystore.id)
                         } else {
-                            keystoreDto
+                            keystore
                         }
 
                         extractorViewModel.sendIntent(
                             ExtractorIntent.SaveKeystore(
-                                keystoreDto = keystoreToSave
+                                keystore = keystoreToSave
                             )
                         )
                     }
@@ -288,7 +288,7 @@ fun ExtractorScreen(snackbarHostState: SnackbarHostState) {
 @Composable
 fun ExtractorContent(
     extractorFormData: ExtractorFormData,
-    keystoreDtoList: List<KeystoreDto>,
+    keystoreList: List<Keystore>,
     extractorFormDataCallback: ExtractorFormDataCallback,
     selectedExtractOption: RadioItem,
     isLoading: Boolean,
@@ -320,7 +320,7 @@ fun ExtractorContent(
         )
 
         ExtractorForm(
-            keystoreDtoList = keystoreDtoList,
+            keystoreList = keystoreList,
             isLoading = isLoading,
             extractorFormData = extractorFormData,
             extractorFormDataCallback = extractorFormDataCallback,
@@ -349,7 +349,7 @@ fun ExtractorContent(
 
 @Composable
 fun ExtractorForm(
-    keystoreDtoList: List<KeystoreDto>,
+    keystoreList: List<Keystore>,
     extractorFormData: ExtractorFormData,
     extractorFormDataCallback: ExtractorFormDataCallback,
     selectedExtractOption: RadioItem,
@@ -362,7 +362,7 @@ fun ExtractorForm(
 
     Column {
         KeystoreSignForm(
-            keystoreDtoList = keystoreDtoList,
+            keystoreList = keystoreList,
             extractorFormData = extractorFormData,
             onFormDataChange = onFormDataChange,
             isLoading = isLoading,
@@ -382,10 +382,10 @@ fun ExtractorForm(
 
 @Composable
 fun KeystoreSignForm(
-    keystoreDtoList: List<KeystoreDto>,
+    keystoreList: List<Keystore>,
     extractorFormData: ExtractorFormData,
     onFormDataChange: (ExtractorFormData) -> Unit,
-    onItemChanged: (keystoreDto: KeystoreDto) -> Unit,
+    onItemChanged: (keystore: Keystore) -> Unit,
     onKeystoreRemoveIconClick: () -> Unit,
     isLoading: Boolean
 ) {
@@ -393,7 +393,7 @@ fun KeystoreSignForm(
     var passwordVisible by remember { mutableStateOf(false) }
     var keyPasswordVisible by remember { mutableStateOf(false) }
 
-    val spinnerItems = keystoreDtoList.map {
+    val spinnerItems = keystoreList.map {
         SpinnerItem(
             name = it.name,
             data = it
@@ -403,7 +403,7 @@ fun KeystoreSignForm(
     FormCard(
         modifier = Modifier.fillMaxWidth(),
         title = stringResource(Res.string.keystore_sign),
-        actionIcon = if (extractorFormData.keystoreDto.id == null) {
+        actionIcon = if (extractorFormData.keystore.id == null) {
             null
         } else {
             Icons.Rounded.Delete
@@ -418,38 +418,38 @@ fun KeystoreSignForm(
             isEnabled = !isLoading,
             supportingText = stringResource(Res.string.select_name_to_save_keystore),
             onItemChanged = { spinnerItem: SpinnerItem ->
-                var keystoreDto: KeystoreDto? = (spinnerItem.data as KeystoreDto?)
+                var keystore: Keystore? = (spinnerItem.data as Keystore?)
 
-                keystoreDto = keystoreDto?.copy(
+                keystore = keystore?.copy(
                     name = spinnerItem.name
                 ) ?: run {
-                    val existingKeystore = keystoreDtoList.find { it.name == spinnerItem.name }
+                    val existingKeystore = keystoreList.find { it.name == spinnerItem.name }
 
                     if (existingKeystore != null) {
                         existingKeystore.copy()
                     } else {
-                        KeystoreDto(
+                        Keystore(
                             name = spinnerItem.name,
-                            path = extractorFormData.keystoreDto.path,
-                            password = extractorFormData.keystoreDto.password,
-                            keyAlias = extractorFormData.keystoreDto.keyAlias,
-                            keyPassword = extractorFormData.keystoreDto.keyPassword
+                            path = extractorFormData.keystore.path,
+                            password = extractorFormData.keystore.password,
+                            keyAlias = extractorFormData.keystore.keyAlias,
+                            keyPassword = extractorFormData.keystore.keyPassword
                         )
                     }
                 }
 
-                onItemChanged(keystoreDto)
+                onItemChanged(keystore)
             }
         )
 
         FilePickerTextField(
             modifier = inputModifier.padding(top = MarginPaddingSizeMedium),
-            initialText = extractorFormData.keystoreDto.path,
+            initialText = extractorFormData.keystore.path,
             enabled = !isLoading,
             onFileResult = {
                 onFormDataChange(
                     extractorFormData.copy(
-                        keystoreDto = extractorFormData.keystoreDto.copy(
+                        keystore = extractorFormData.keystore.copy(
                             path = it.path ?: ""
                         )
                     )
@@ -463,12 +463,12 @@ fun KeystoreSignForm(
         OutlinedTextField(
             modifier = inputModifier
                 .padding(top = MarginPaddingSizeSmall),
-            value = extractorFormData.keystoreDto.password,
+            value = extractorFormData.keystore.password,
             enabled = !isLoading,
             onValueChange = {
                 onFormDataChange(
                     extractorFormData.copy(
-                        keystoreDto = extractorFormData.keystoreDto.copy(
+                        keystore = extractorFormData.keystore.copy(
                             password = it
                         )
                     )
@@ -491,12 +491,12 @@ fun KeystoreSignForm(
         OutlinedTextField(
             modifier = inputModifier
                 .padding(top = MarginPaddingSizeSmall),
-            value = extractorFormData.keystoreDto.keyAlias,
+            value = extractorFormData.keystore.keyAlias,
             enabled = !isLoading,
             onValueChange = {
                 onFormDataChange(
                     extractorFormData.copy(
-                        keystoreDto = extractorFormData.keystoreDto.copy(
+                        keystore = extractorFormData.keystore.copy(
                             keyAlias = it
                         )
                     )
@@ -510,12 +510,12 @@ fun KeystoreSignForm(
         OutlinedTextField(
             modifier = inputModifier
                 .padding(top = MarginPaddingSizeSmall),
-            value = extractorFormData.keystoreDto.keyPassword,
+            value = extractorFormData.keystore.keyPassword,
             enabled = !isLoading,
             onValueChange = {
                 onFormDataChange(
                     extractorFormData.copy(
-                        keystoreDto = extractorFormData.keystoreDto.copy(
+                        keystore = extractorFormData.keystore.copy(
                             keyPassword = it
                         )
                     )
@@ -635,7 +635,7 @@ fun getSuccessMessage(successType: SuccessMsgType, extractedPath: String, isApks
 @Preview
 private fun KeystoreSignFormPreview() {
     KeystoreSignForm(
-        keystoreDtoList = emptyList(),
+        keystoreList = emptyList(),
         onFormDataChange = {},
         extractorFormData = ExtractorFormData(selectedExtractOption = RadioItem(text = "aaaa")),
         isLoading = false,

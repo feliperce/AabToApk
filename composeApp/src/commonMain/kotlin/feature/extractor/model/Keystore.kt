@@ -1,6 +1,6 @@
-package feature.extractor.mapper
+package feature.extractor.model
 
-data class KeystoreDto(
+data class Keystore(
     val id: Long? = null,
     val name: String = "",
     val path: String = "",

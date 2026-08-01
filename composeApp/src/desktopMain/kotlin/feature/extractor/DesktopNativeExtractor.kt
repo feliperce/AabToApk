@@ -7,7 +7,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-class DesktopNativeExtractor : NativeExtractor {
+class DesktopNativeExtractor(
+    private val apksExtractorFactory: (String, String, String) -> ApksExtractor = { aabPath, outputPath, buildToolsPath -> ApksExtractor(aabPath, outputPath, buildToolsPath) },
+    private val apksInstallFactory: (String) -> ApksInstall = { adbPath -> ApksInstall(adbPath) },
+    private val apkInstallFactory: (String) -> ApkInstall = { adbPath -> ApkInstall(adbPath) }
+) : NativeExtractor {
     override suspend fun extractAab(
         formData: ExtractorFormData,
         onSuccess: (String) -> Unit,
@@ -15,28 +19,34 @@ class DesktopNativeExtractor : NativeExtractor {
     ) {
         withContext(Dispatchers.IO) {
             formData.settingsData?.let { settingsData ->
-                val keystoreDto = formData.keystoreDto
+                val keystore = formData.keystore
 
-                val apksExtractor = ApksExtractor(
-                    aabPath = formData.aabPath,
-                    outputApksPath = settingsData.outputPath,
-                    buildToolsPath = settingsData.buildToolsPath
+                var hasError = false
+                val apksExtractor = apksExtractorFactory(
+                    formData.aabPath,
+                    settingsData.outputPath,
+                    settingsData.buildToolsPath
                 ).apply {
                     setSignConfig(
-                        keystorePath = keystoreDto.path,
-                        keyAlias = keystoreDto.keyAlias,
-                        keystorePassword = keystoreDto.password,
-                        keyPassword = keystoreDto.keyPassword,
-                        onFailure = onFailure
+                        keystorePath = keystore.path,
+                        keyAlias = keystore.keyAlias,
+                        keystorePassword = keystore.password,
+                        keyPassword = keystore.keyPassword,
+                        onFailure = {
+                            hasError = true
+                            onFailure(it)
+                        }
                     )
                 }
 
-                apksExtractor.aabToApks(
-                    apksFileName = File(formData.aabPath).nameWithoutExtension,
-                    extractorOption = formData.selectedExtractOption.data as ApksExtractor.ExtractorOption,
-                    onSuccess = onSuccess,
-                    onFailure = onFailure
-                )
+                if (!hasError) {
+                    apksExtractor.aabToApks(
+                        apksFileName = File(formData.aabPath).nameWithoutExtension,
+                        extractorOption = formData.selectedExtractOption.data as ApksExtractor.ExtractorOption,
+                        onSuccess = { output, _ -> onSuccess(output) },
+                        onFailure = onFailure
+                    )
+                }
             } ?: onFailure(ErrorMsg(type = ErrorType.INVALID_SETTINGS))
         }
     }
@@ -47,7 +57,7 @@ class DesktopNativeExtractor : NativeExtractor {
         onSuccess: () -> Unit,
         onFailure: (ErrorMsg) -> Unit
     ) {
-        val apksInstall = ApksInstall(settingsData.adbPath)
+        val apksInstall = apksInstallFactory(settingsData.adbPath)
         apksInstall.installApks(apksPath, onSuccess, onFailure)
     }
 
@@ -57,7 +67,7 @@ class DesktopNativeExtractor : NativeExtractor {
         onSuccess: () -> Unit,
         onFailure: (ErrorMsg) -> Unit
     ) {
-        val apkInstall = ApkInstall(settingsData.adbPath)
+        val apkInstall = apkInstallFactory(settingsData.adbPath)
         apkInstall.installApk(apkPath, onSuccess, onFailure)
     }
 }

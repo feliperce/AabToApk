@@ -5,7 +5,7 @@ import io.github.feliperce.aabtoapk.utils.platform.PlatformType.*
 class PlatformUtils {
 
     fun getPlatformType(): PlatformType {
-        val jvmOs = System.getProperty("os.name").lowercase()
+        val jvmOs = System.getProperty("os.name")?.lowercase() ?: ""
 
         return if (jvmOs.contains("win")) {
             WINDOWS

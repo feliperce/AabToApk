@@ -37,13 +37,7 @@ class NavViewModel : ViewModel() {
             }.launchIn(viewModelScope)
     }
     
-    private fun reduce(currentState: NavUiState, newState: NavUiState): NavUiState {
-        return newState
-    }
-    
     private fun updateState(stateReducer: (NavUiState) -> NavUiState) {
-        _navState.update { currentState ->
-            reduce(currentState, stateReducer(currentState))
-        }
+        _navState.update(stateReducer)
     }
 }

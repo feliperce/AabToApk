@@ -52,18 +52,15 @@ class SettingsViewModel(
                     is SettingsIntent.SaveIsFirstAccess -> {
                         saveIsFirstAccess(intent.isFirstAccess)
                     }
+                    is SettingsIntent.UpdateFormData -> {
+                        updateFormData(intent.settingsFormData)
+                    }
                 }
             }.launchIn(viewModelScope)
     }
 
-    private fun reduce(currentState: SettingsUiState, newState: SettingsUiState): SettingsUiState {
-        return newState
-    }
-
     private fun updateState(stateReducer: (SettingsUiState) -> SettingsUiState) {
-        _settingsState.update { currentState ->
-            reduce(currentState, stateReducer(currentState))
-        }
+        _settingsState.update(stateReducer)
     }
 
     private fun getIsFirstAccess() {
@@ -112,6 +109,12 @@ class SettingsViewModel(
                         settingsFormData.buildToolsPath.isNotEmpty() &&
                         settingsFormData.outputApksPath.isNotEmpty()
             )
+        }
+    }
+
+    private fun updateFormData(settingsFormData: SettingsFormData) {
+        updateState {
+            it.copy(settingsFormData = settingsFormData)
         }
     }
 }

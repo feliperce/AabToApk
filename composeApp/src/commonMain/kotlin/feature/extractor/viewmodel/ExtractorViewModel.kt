@@ -2,7 +2,7 @@ package feature.extractor.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import feature.extractor.mapper.KeystoreDto
+import feature.extractor.model.Keystore
 import feature.extractor.model.ExtractorFormData
 import feature.extractor.repository.ExtractorRepository
 import feature.extractor.state.ExtractorIntent
@@ -16,10 +16,10 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
 
+import feature.extractor.domain.ExtractorUseCase
+
 class ExtractorViewModel(
-    private val extractorRepository: ExtractorRepository,
-    private val settingsRepository: SettingsRepository,
-    private val nativeExtractor: NativeExtractor
+    private val extractorUseCase: ExtractorUseCase
 ) : ViewModel() {
 
     private val intentChannel = Channel<ExtractorIntent>(Channel.UNLIMITED)
@@ -55,13 +55,13 @@ class ExtractorViewModel(
                         getSettingsData()
                     }
                     is ExtractorIntent.SaveKeystore -> {
-                        saveKeystore(intent.keystoreDto)
+                        saveKeystore(intent.keystore)
                     }
                     is ExtractorIntent.GetKeystoreData -> {
                         getKeystoreData()
                     }
                     is ExtractorIntent.RemoveKeystore -> {
-                        removeKeystore(intent.keystoreDto)
+                        removeKeystore(intent.keystore)
                     }
                     is ExtractorIntent.SetShowKeystoreRemoveDialog -> {
                         setShowKeystoreRemoveDialog(intent.show)
@@ -72,8 +72,8 @@ class ExtractorViewModel(
                     is ExtractorIntent.UpdateAabPath -> {
                         updateAabPath(intent.path)
                     }
-                    is ExtractorIntent.UpdateKeystoreDto -> {
-                        updateKeystoreDto(intent.keystoreDto)
+                    is ExtractorIntent.UpdateKeystore -> {
+                        updateKeystore(intent.keystore)
                     }
                     is ExtractorIntent.UpdateExtractOptions -> {
                         updateExtractOptions(intent.options)
@@ -95,29 +95,29 @@ class ExtractorViewModel(
         }
     }
 
-    private fun removeKeystore(keystoreDto: KeystoreDto) {
+    private fun removeKeystore(keystore: Keystore) {
         viewModelScope.launch {
-            extractorRepository.deleteKeystore(keystoreDto)
+            extractorUseCase.deleteKeystore(keystore)
         }
     }
 
-    private fun saveKeystore(keystoreDto: KeystoreDto) {
+    private fun saveKeystore(keystore: Keystore) {
         viewModelScope.launch {
-            extractorRepository.insertOrUpdateKeystore(keystoreDto)
+            extractorUseCase.insertOrUpdateKeystore(keystore)
         }
     }
 
     private fun getKeystoreData() {
         viewModelScope.launch {
-            extractorRepository.getKeystoreAll().collect { keystoreList ->
-                updateState { it.copy(keystoreDtoList = keystoreList) }
+            extractorUseCase.getKeystoreAll().collect { keystoreList ->
+                updateState { it.copy(keystoreList = keystoreList) }
             }
         }
     }
 
     private fun getSettingsData() {
         viewModelScope.launch {
-            settingsRepository.getSettings().collect { settings ->
+            extractorUseCase.getSettings().collect { settings ->
                 updateState { it.copy(settingsData = settings) }
             }
         }
@@ -126,7 +126,7 @@ class ExtractorViewModel(
     private fun extractAab(extractorFormData: ExtractorFormData) {
         updateState { it.copy(loading = true) }
         viewModelScope.launch {
-            nativeExtractor.extractAab(
+            extractorUseCase.extractAab(
                 formData = extractorFormData,
                 onSuccess = { output ->
                     updateState {
@@ -148,7 +148,7 @@ class ExtractorViewModel(
         updateState { it.copy(loading = true) }
         extractorFormData.settingsData?.let { settingsData ->
             viewModelScope.launch {
-                nativeExtractor.installApks(
+                extractorUseCase.installApks(
                     apksPath = _extractorState.value.extractedApksPath,
                     settingsData = settingsData,
                     onSuccess = {
@@ -173,7 +173,7 @@ class ExtractorViewModel(
         updateState { it.copy(loading = true) }
         extractorFormData.settingsData?.let { settingsData ->
             viewModelScope.launch {
-                nativeExtractor.installApk(
+                extractorUseCase.installApk(
                     apkPath = _extractorState.value.extractedApksPath,
                     settingsData = settingsData,
                     onSuccess = {
@@ -205,8 +205,8 @@ class ExtractorViewModel(
         updateState { it.copy(aabPath = path) }
     }
 
-    private fun updateKeystoreDto(keystoreDto: KeystoreDto) {
-        updateState { it.copy(keystoreDto = keystoreDto) }
+    private fun updateKeystore(keystore: Keystore) {
+        updateState { it.copy(keystore = keystore) }
     }
 
     private fun updateExtractOptions(options: List<RadioItem>) {

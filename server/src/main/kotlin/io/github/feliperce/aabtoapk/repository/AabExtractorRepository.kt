@@ -56,13 +56,14 @@ class AabExtractorRepository(
     suspend fun uploadAab(
         fileName: String,
         basePathDto: BasePathDto,
-        fileBytes: ByteArray
+        aabFile: File
     ): UploadedFilesDto {
         return withContext(Dispatchers.IO) {
             val hash = Uuid.random().toHexString()
 
             val cachedAab = File("${basePathDto.path}/${hash}")
-            cachedAab.writeBytes(fileBytes)
+            aabFile.copyTo(cachedAab, overwrite = true)
+            aabFile.delete()
 
             uploadFilesDao.insert(
                 UploadedFilesDto(

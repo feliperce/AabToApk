@@ -7,7 +7,7 @@ import io.github.feliperce.aabtoapk.utils.extractor.ApksExtractor
 sealed class AabExtractorIntent {
     class Extract(
         val fileName: String,
-        val fileBytes: ByteArray,
+        val aabFile: java.io.File,
         val keystoreInfoDto: KeystoreInfoDto?,
         val extractorOption: ApksExtractor.ExtractorOption
     ) : AabExtractorIntent()

@@ -50,7 +50,7 @@ fun SpinnerTextInput(
         onExpandedChange = { expanded = !expanded },
     ) {
         OutlinedTextField(
-            modifier = modifier.menuAnchor(),
+            modifier = modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, isEnabled),
             value = selectedOptionText,
             onValueChange = {
                 selectedItem = if (it.isBlank()) {

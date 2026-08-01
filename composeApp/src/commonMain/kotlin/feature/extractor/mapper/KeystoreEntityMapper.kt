@@ -1,9 +1,10 @@
 package feature.extractor.mapper
 
 import data.local.entity.KeystoreEntity
+import feature.extractor.model.Keystore
 
-fun KeystoreEntity.toKeystoreDto() =
-    KeystoreDto(
+fun KeystoreEntity.toKeystore() =
+    Keystore(
         id = id,
         name = name,
         path = path,
@@ -12,12 +13,12 @@ fun KeystoreEntity.toKeystoreDto() =
         keyPassword = keyPassword
     )
 
-fun List<KeystoreEntity>.toKeystoreDtoList() =
+fun List<KeystoreEntity>.toKeystoreList() =
     map {
-        it.toKeystoreDto()
+        it.toKeystore()
     }
 
-fun KeystoreDto.toKeystoreEntity() =
+fun Keystore.toKeystoreEntity() =
     KeystoreEntity(
         id = id,
         name = name,
@@ -27,7 +28,7 @@ fun KeystoreDto.toKeystoreEntity() =
         keyPassword = keyPassword
     )
 
-fun List<KeystoreDto>.toKeystoreEntityList() =
+fun List<Keystore>.toKeystoreEntityList() =
     map {
         it.toKeystoreEntity()
     }

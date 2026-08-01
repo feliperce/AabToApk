@@ -21,9 +21,9 @@ class ApkInstall(
         async {
             runCatching {
                 if (platformUtils.getPlatformType() == PlatformType.WINDOWS) {
-                    execAndWait("install \"$apkPath\"", File("${adbPath}\\adb.exe"))
+                    execAndWait(listOf("${adbPath}\\adb.exe", "install", apkPath), File(adbPath))
                 } else {
-                    execAndWait("./adb install \"$apkPath\"", File(adbPath))
+                    execAndWait(listOf("./adb", "install", apkPath), File(adbPath))
                 }
                 onSuccess()
             }.onFailure { error ->

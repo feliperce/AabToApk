@@ -15,6 +15,9 @@ import io.ktor.client.*
 import io.ktor.client.engine.okhttp.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
+import io.ktor.client.request.forms.*
+import io.ktor.client.statement.*
+import io.ktor.client.call.body
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.Dispatchers
@@ -24,17 +27,15 @@ import io.ktor.client.plugins.defaultRequest
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.net.URL
+import io.github.feliperce.aabtoapk.data.remote.response.ExtractorResponse
+import io.ktor.client.plugins.onUpload
 
-class AndroidNativeExtractor(private val context: Context) : NativeExtractor {
+class AndroidNativeExtractor(
+    private val context: Context,
+    private val httpClient: HttpClient
+) : NativeExtractor {
 
-    private val httpClient = HttpClient(OkHttp) {
-        install(ContentNegotiation) {
-            json(Json { ignoreUnknownKeys = true })
-        }
-    }
-    private val extractorApi = ExtractorApi(httpClient, "http://10.0.2.2:8081")
-    private val extractorRepository = ExtractorRepository(extractorApi)
-
+    @OptIn(io.ktor.utils.io.InternalAPI::class)
     override suspend fun extractAab(
         formData: ExtractorFormData,
         onSuccess: (String) -> Unit,
@@ -50,68 +51,54 @@ class AndroidNativeExtractor(private val context: Context) : NativeExtractor {
                     return@withContext
                 }
 
-                val aabByteArray = aabFile.readBytes()
-                val aabFileDto = AabFileDto(
-                    aabByteArray = aabByteArray,
-                    fileName = aabFile.name,
-                    fileSize = aabFile.length(),
-                    extractorOption = if (formData.selectedExtractOption.data.toString() == "UNIVERSAL_APK") {
-                        io.github.feliperce.aabtoapk.feature.extractor.model.ExtractorOption.APK
-                    } else {
-                        io.github.feliperce.aabtoapk.feature.extractor.model.ExtractorOption.APKS
-                    }
-                )
+                val extractorOptionId = if (formData.selectedExtractOption.data.toString() == "UNIVERSAL_APK") "apk" else "apks"
                 
-                val keystoreFile = File(formData.keystoreDto.path)
-                val sharedKeystoreDto = if (keystoreFile.exists()) {
-                    io.github.feliperce.aabtoapk.feature.extractor.model.KeystoreDto(
-                        isDebugKeystore = false,
-                        keystoreByteArray = keystoreFile.readBytes(),
-                        keystoreFileName = keystoreFile.name,
-                        password = formData.keystoreDto.password,
-                        alias = formData.keystoreDto.keyAlias,
-                        keyPassword = formData.keystoreDto.keyPassword
-                    )
-                } else {
-                    io.github.feliperce.aabtoapk.feature.extractor.model.KeystoreDto(
-                        isDebugKeystore = true,
-                        password = formData.keystoreDto.password,
-                        alias = formData.keystoreDto.keyAlias,
-                        keyPassword = formData.keystoreDto.keyPassword
-                    )
+                val keystoreFile = File(formData.keystore.path)
+                val isDebugKeystore = !keystoreFile.exists()
+
+                val response = httpClient.submitFormWithBinaryData(
+                    url = io.github.feliperce.aabtoapk.data.remote.ServerConstants.PROXY_BASE_URL + "/uploadAab",
+                    formData = formData {
+                        if (!isDebugKeystore) {
+                            append("alias", formData.keystore.keyAlias)
+                            append("keystorePassword", formData.keystore.password)
+                            append("keyPassword", formData.keystore.keyPassword)
+                            append("keystore", keystoreFile.readBytes(), Headers.build {
+                                append(HttpHeaders.ContentDisposition, "filename=\"${keystoreFile.name}\"")
+                            })
+                        }
+                        append("extractorOption", extractorOptionId)
+                        append("aab", aabFile, Headers.build {
+                            append(HttpHeaders.ContentDisposition, "filename=\"${aabFile.name}\"")
+                        })
+                    }
+                ) {
+                    header(HttpHeaders.Authorization, "Bearer test_token")
                 }
 
-                extractorRepository.uploadAndExtract(sharedKeystoreDto, aabFileDto).collect { resource ->
-                    when (resource) {
-                        is Resource.Success -> {
-                            val data = resource.data
-                            if (data != null && data.downloadUrl != null) {
-                                val fixedDownloadUrl = data.downloadUrl.replace("https://localhost", "http://10.0.2.2:8081")
-                                
-                                val apkFile = File(context.cacheDir, data.fileName)
-                                
-                                java.net.URL(fixedDownloadUrl).openStream().use { input ->
-                                    apkFile.outputStream().use { output ->
-                                        input.copyTo(output)
-                                    }
-                                }
-                                withContext(Dispatchers.Main) {
-                                    onSuccess(apkFile.absolutePath)
-                                }
-                            } else {
-                                withContext(Dispatchers.Main) {
-                                    onFailure(ErrorMsg(type = ErrorType.AAB_EXTRACT_FAILURE))
-                                }
+                if (response.status == HttpStatusCode.OK) {
+                    val data = response.body<ExtractorResponse>()
+                    if (data.downloadUrl != null) {
+                        val fixedDownloadUrl = data.downloadUrl.replace("https://localhost", "http://10.0.2.2:8081")
+                        
+                        val apkFile = File(context.cacheDir, data.fileName)
+                        
+                        java.net.URL(fixedDownloadUrl).openStream().use { input ->
+                            apkFile.outputStream().use { output ->
+                                input.copyTo(output)
                             }
                         }
-                        is Resource.Error -> {
-                            val errMsg = resource.error?.message ?: "Unknown error"
-                            withContext(Dispatchers.Main) {
-                                onFailure(ErrorMsg(type = ErrorType.AAB_EXTRACT_FAILURE))
-                            }
+                        withContext(Dispatchers.Main) {
+                            onSuccess(apkFile.absolutePath)
                         }
-                        is Resource.Loading -> {
+                    } else {
+                        withContext(Dispatchers.Main) {
+                            onFailure(ErrorMsg(type = ErrorType.AAB_EXTRACT_FAILURE))
                         }
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        onFailure(ErrorMsg(type = ErrorType.AAB_EXTRACT_FAILURE))
                     }
                 }
             } catch (e: Exception) {

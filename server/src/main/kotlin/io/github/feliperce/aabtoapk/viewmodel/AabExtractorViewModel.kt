@@ -6,8 +6,8 @@ import io.github.feliperce.aabtoapk.data.dto.KeystoreInfoDto
 import io.github.feliperce.aabtoapk.config.ServerConfig
 import io.github.feliperce.aabtoapk.data.remote.Resource
 import io.github.feliperce.aabtoapk.data.remote.ServerConstants
-import io.github.feliperce.aabtoapk.data.remote.response.ExtractorResponse
 import io.github.feliperce.aabtoapk.data.remote.response.ErrorResponse
+import io.github.feliperce.aabtoapk.data.remote.response.ExtractorResponse
 import io.github.feliperce.aabtoapk.repository.AabExtractorRepository
 import io.github.feliperce.aabtoapk.state.AabExtractorIntent
 import io.github.feliperce.aabtoapk.state.AabExtractorUiState
@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.io.File
 
 class AabExtractorViewModel(
     private val aabExtractorRepository: AabExtractorRepository
@@ -45,7 +46,7 @@ class AabExtractorViewModel(
                     is AabExtractorIntent.Extract -> {
                         extract(
                             fileName = intent.fileName,
-                            fileBytes = intent.fileBytes,
+                            aabFile = intent.aabFile,
                             keystoreInfoDto = intent.keystoreInfoDto,
                             extractorOption = intent.extractorOption
                         )
@@ -60,19 +61,13 @@ class AabExtractorViewModel(
             }.launchIn(scope)
     }
 
-    private fun reduce(currentState: AabExtractorUiState, newState: AabExtractorUiState): AabExtractorUiState {
-        return newState
-    }
-
     private fun updateState(stateReducer: (AabExtractorUiState) -> AabExtractorUiState) {
-        _aabExtractorState.update { currentState ->
-            reduce(currentState, stateReducer(currentState))
-        }
+        _aabExtractorState.update(stateReducer)
     }
 
     suspend fun extract(
         fileName: String,
-        fileBytes: ByteArray,
+        aabFile: File,
         keystoreInfoDto: KeystoreInfoDto?,
         extractorOption: ApksExtractor.ExtractorOption
     ): Flow<Resource<ExtractorResponse, ErrorResponse>> {
@@ -91,7 +86,7 @@ class AabExtractorViewModel(
         val uploadedFilesDto = aabExtractorRepository.uploadAab(
             fileName = fileName,
             basePathDto = basePathDto,
-            fileBytes = fileBytes
+            aabFile = aabFile
         )
 
         val extractor = ApksExtractor(

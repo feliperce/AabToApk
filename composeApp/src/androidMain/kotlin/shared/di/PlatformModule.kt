@@ -14,6 +14,8 @@ import org.koin.dsl.module
 import shared.data.dataStore
 import shared.data.getDatabaseBuilder
 
+import io.ktor.serialization.kotlinx.json.*
+
 actual class PlatformModule {
     actual val module: Module = module {
         single { dataStore(get()) }
@@ -24,7 +26,14 @@ actual class PlatformModule {
             db.extractorDao()
         }
 
-        single<NativeExtractor> { AndroidNativeExtractor(get()) }
+        single<io.ktor.client.HttpClient> { 
+            io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
+                install(io.ktor.client.plugins.contentnegotiation.ContentNegotiation) {
+                    json(kotlinx.serialization.json.Json { ignoreUnknownKeys = true })
+                }
+            }
+        }
+        single<NativeExtractor> { AndroidNativeExtractor(get(), get()) }
 
         viewModelOf(::ExtractorViewModel)
         viewModelOf(::SettingsViewModel)

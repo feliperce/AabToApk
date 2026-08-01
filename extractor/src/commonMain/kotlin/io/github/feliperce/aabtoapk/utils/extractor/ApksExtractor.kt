@@ -99,6 +99,12 @@ class ApksExtractor(
                         )
                     )
                 }
+            } else {
+                onFailure(
+                    ErrorMsg(
+                        type = ErrorType.SIGN_FAILURE
+                    )
+                )
             }
         }.await()
     }
@@ -108,25 +114,26 @@ class ApksExtractor(
         apksFileName: String
     ): String {
         return withContext(Dispatchers.IO) {
-            val zipFile = ZipFile(apksPath)
-            val universalApkEntry = zipFile.entries().asSequence()
-                .find { it.name == "universal.apk" }
+            val outputFilePath = outputApksPath.trimEnd('/') + "/$apksFileName-(universal).apk"
+            var success = false
+            ZipFile(apksPath).use { zipFile ->
+                val universalApkEntry = zipFile.entries().asSequence()
+                    .find { it.name == "universal.apk" }
 
-            universalApkEntry?.let { entry ->
-                zipFile.getInputStream(entry).use { input ->
-                    val outputFilePath = outputApksPath.trimEnd('/') + "/$apksFileName-(universal).apk"
-                    val outputFile = File(outputFilePath)
-
-                    outputFile.outputStream().buffered().use { output ->
-                        input.copyTo(output, bufferSize = 4096)
+                universalApkEntry?.let { entry ->
+                    zipFile.getInputStream(entry).use { input ->
+                        val outputFile = File(outputFilePath)
+                        outputFile.outputStream().buffered().use { output ->
+                            input.copyTo(output, bufferSize = 4096)
+                        }
                     }
-
-                    File(apksPath).delete()
-
-                    return@withContext outputFile.absolutePath
+                    success = true
                 }
             }
-
+            if (success) {
+                File(apksPath).delete()
+                return@withContext outputFilePath
+            }
             return@withContext ""
         }
     }

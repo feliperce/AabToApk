@@ -4,9 +4,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-suspend fun execAndWait(command: String, dir: File? = null): Int {
+suspend fun execAndWait(command: List<String>, dir: File? = null): Int {
     return withContext(Dispatchers.IO) {
-        ProcessBuilder("/bin/sh", "-c", command)
+        ProcessBuilder(command)
             .redirectErrorStream(true)
             .inheritIO()
             .directory(dir)

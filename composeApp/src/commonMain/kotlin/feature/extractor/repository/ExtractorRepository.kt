@@ -1,8 +1,8 @@
 package feature.extractor.repository
 
 import data.local.dao.ExtractorDao
-import feature.extractor.mapper.KeystoreDto
-import feature.extractor.mapper.toKeystoreDtoList
+import feature.extractor.model.Keystore
+import feature.extractor.mapper.toKeystoreList
 import feature.extractor.mapper.toKeystoreEntity
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -13,21 +13,21 @@ class ExtractorRepository(
 ) {
 
     suspend fun insertOrUpdateKeystore(
-        keystoreDto: KeystoreDto
+        keystore: Keystore
     ) {
-        extractorDao.insertOrUpdate(keystoreDto.toKeystoreEntity())
+        extractorDao.insertOrUpdate(keystore.toKeystoreEntity())
     }
 
-    suspend fun getKeystoreAll() = flow<List<KeystoreDto>> {
+    fun getKeystoreAll() = flow<List<Keystore>> {
         emitAll(
             extractorDao.getAll().map {
-                it.toKeystoreDtoList()
+                it.toKeystoreList()
             }
         )
     }
 
-    suspend fun deleteKeystore(keystoreDto: KeystoreDto) {
-        extractorDao.delete(keystoreDto.toKeystoreEntity())
+    suspend fun deleteKeystore(keystore: Keystore) {
+        extractorDao.delete(keystore.toKeystoreEntity())
     }
 
 }
