@@ -22,17 +22,28 @@ data class BottomNavigationItem(
     val label: String
 )
 
-val bottomNavigationItems = listOf(
-    BottomNavigationItem(
-        route = Screen.ExtractorScreen.route,
-        icon = Icons.Default.SwapHoriz,
-        iconContentDescription = "Extractor",
-        label = "Extractor"
-    ),
-    BottomNavigationItem(
-        route = Screen.SettingsScreen.route,
-        icon = Icons.Filled.Settings,
-        iconContentDescription = "Settings",
-        label = "Settings"
+val bottomNavigationItems = if (shared.platform.isAndroid) {
+    listOf(
+        BottomNavigationItem(
+            route = Screen.ExtractorScreen.route,
+            icon = Icons.Default.SwapHoriz,
+            iconContentDescription = "Extractor",
+            label = "Extractor"
+        )
     )
-)
+} else {
+    listOf(
+        BottomNavigationItem(
+            route = Screen.ExtractorScreen.route,
+            icon = Icons.Default.SwapHoriz,
+            iconContentDescription = "Extractor",
+            label = "Extractor"
+        ),
+        BottomNavigationItem(
+            route = Screen.SettingsScreen.route,
+            icon = Icons.Filled.Settings,
+            iconContentDescription = "Settings",
+            label = "Settings"
+        )
+    )
+}

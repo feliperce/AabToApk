@@ -3,6 +3,8 @@ package shared.di
 import data.local.db.ExtractorDatabase
 import data.local.db.getRoomDatabase
 import feature.extractor.viewmodel.ExtractorViewModel
+import feature.extractor.AndroidNativeExtractor
+import feature.extractor.NativeExtractor
 import feature.nav.viewmodel.NavViewModel
 import feature.settings.viewmodel.SettingsViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -21,6 +23,9 @@ actual class PlatformModule {
             val db = get<ExtractorDatabase>()
             db.extractorDao()
         }
+
+        single<NativeExtractor> { AndroidNativeExtractor(get()) }
+
         viewModelOf(::ExtractorViewModel)
         viewModelOf(::SettingsViewModel)
         viewModelOf(::NavViewModel)

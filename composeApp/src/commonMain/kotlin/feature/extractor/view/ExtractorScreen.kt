@@ -301,13 +301,15 @@ fun ExtractorContent(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-        extractorFormData.settingsData?.let {
-            if (it.adbPath.isEmpty() || it.outputPath.isEmpty() || it.buildToolsPath.isEmpty()) {
-                MessageCard(
-                    msg = stringResource(Res.string.settings_need_configuration),
-                    title = stringResource(Res.string.pay_attention),
-                    cardType = CardType.ERROR
-                )
+        if (shared.platform.isDesktop) {
+            extractorFormData.settingsData?.let {
+                if (it.adbPath.isEmpty() || it.outputPath.isEmpty() || it.buildToolsPath.isEmpty()) {
+                    MessageCard(
+                        msg = stringResource(Res.string.settings_need_configuration),
+                        title = stringResource(Res.string.pay_attention),
+                        cardType = CardType.ERROR
+                    )
+                }
             }
         }
 

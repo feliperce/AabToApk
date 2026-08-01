@@ -115,35 +115,43 @@ fun SettingsContent(
         modifier = Modifier.padding(MarginPaddingSizeMedium)
     ) {
 
-        DirectoryPickerTextField(
-            modifier = defaultModifier,
-            initialText = settingsFormData.adbPath,
-            onDirectoryResult = {
-                onSettingsFormChange(settingsFormData.copy(adbPath = it.path ?: ""))
-            },
-            label = stringResource(Res.string.adb_dir_path),
-            pickerTitle = stringResource(Res.string.adb_directory)
-        )
+        if (shared.platform.isDesktop) {
+            DirectoryPickerTextField(
+                modifier = defaultModifier,
+                initialText = settingsFormData.adbPath,
+                onDirectoryResult = {
+                    onSettingsFormChange(settingsFormData.copy(adbPath = it.path ?: ""))
+                },
+                label = stringResource(Res.string.adb_dir_path),
+                pickerTitle = stringResource(Res.string.adb_directory)
+            )
 
-        DirectoryPickerTextField(
-            modifier = defaultModifier,
-            initialText = settingsFormData.buildToolsPath,
-            onDirectoryResult = {
-                onSettingsFormChange(settingsFormData.copy(buildToolsPath = it.path ?: ""))
-            },
-            label = stringResource(Res.string.build_tools_dir_path),
-            pickerTitle = stringResource(Res.string.build_tools_directory)
-        )
+            DirectoryPickerTextField(
+                modifier = defaultModifier,
+                initialText = settingsFormData.buildToolsPath,
+                onDirectoryResult = {
+                    onSettingsFormChange(settingsFormData.copy(buildToolsPath = it.path ?: ""))
+                },
+                label = stringResource(Res.string.build_tools_dir_path),
+                pickerTitle = stringResource(Res.string.build_tools_directory)
+            )
 
-        DirectoryPickerTextField(
-            modifier = defaultModifier,
-            initialText = settingsFormData.outputApksPath,
-            onDirectoryResult = {
-                onSettingsFormChange(settingsFormData.copy(outputApksPath = it.path ?: ""))
-            },
-            label = stringResource(Res.string.output_dir_path),
-            pickerTitle = stringResource(Res.string.output_directory)
-        )
+            DirectoryPickerTextField(
+                modifier = defaultModifier,
+                initialText = settingsFormData.outputApksPath,
+                onDirectoryResult = {
+                    onSettingsFormChange(settingsFormData.copy(outputApksPath = it.path ?: ""))
+                },
+                label = stringResource(Res.string.output_dir_path),
+                pickerTitle = stringResource(Res.string.output_directory)
+            )
+        } else {
+            Text(
+                modifier = defaultModifier,
+                text = "Android application does not require specific settings like ADB or Build-Tools path. Extraction runs on a remote server.",
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
+            )
+        }
 
         Button(
             modifier = defaultModifier,

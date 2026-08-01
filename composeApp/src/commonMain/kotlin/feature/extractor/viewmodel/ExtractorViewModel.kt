@@ -8,6 +8,7 @@ import feature.extractor.repository.ExtractorRepository
 import feature.extractor.state.ExtractorIntent
 import feature.extractor.state.ExtractorUiState
 import feature.settings.repository.SettingsRepository
+import feature.extractor.NativeExtractor
 import io.github.feliperce.aabtoapk.utils.extractor.*
 import ui.components.RadioItem
 import kotlinx.coroutines.channels.Channel
@@ -17,11 +18,11 @@ import java.io.File
 
 class ExtractorViewModel(
     private val extractorRepository: ExtractorRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val nativeExtractor: NativeExtractor
 ) : ViewModel() {
 
     private val intentChannel = Channel<ExtractorIntent>(Channel.UNLIMITED)
-    private var apksExtractor: ApksExtractor? = null
 
     private val _extractorState = MutableStateFlow(ExtractorUiState(loading = false))
     val extractorState: StateFlow<ExtractorUiState> = _extractorState.asStateFlow()
@@ -124,74 +125,37 @@ class ExtractorViewModel(
 
     private fun extractAab(extractorFormData: ExtractorFormData) {
         updateState { it.copy(loading = true) }
-
-        extractorFormData.settingsData?.let { settingsData ->
-            viewModelScope.launch {
-                val keystoreDto = extractorFormData.keystoreDto
-
-                apksExtractor = ApksExtractor(
-                    aabPath = extractorFormData.aabPath,
-                    outputApksPath = settingsData.outputPath,
-                    buildToolsPath = settingsData.buildToolsPath
-                ).apply {
-                    setSignConfig(
-                        keystorePath = keystoreDto.path,
-                        keyAlias = keystoreDto.keyAlias,
-                        keystorePassword = keystoreDto.password,
-                        keyPassword = keystoreDto.keyPassword,
-                        onFailure = { errorMsg ->
-                            updateState { it.copy(loading = false, errorMsg = errorMsg) }
-                        }
-                    )
-                }
-
-                apksExtractor?.aabToApks(
-                    apksFileName = File(extractorFormData.aabPath).nameWithoutExtension,
-                    extractorOption = extractorFormData.selectedExtractOption.data as ApksExtractor.ExtractorOption,
-                    onSuccess = { output, _ ->
-                        updateState { 
-                            it.copy(
-                                loading = false,
-                                successMsg = SuccessMsg(
-                                    type = SuccessMsgType.EXTRACT_AAB
-                                ),
-                                extractedApksPath = output
-                            )
-                        }
-                    },
-                    onFailure = { errorMsg ->
-                        updateState { it.copy(loading = false, errorMsg = errorMsg) }
+        viewModelScope.launch {
+            nativeExtractor.extractAab(
+                formData = extractorFormData,
+                onSuccess = { output ->
+                    updateState {
+                        it.copy(
+                            loading = false,
+                            successMsg = SuccessMsg(type = SuccessMsgType.EXTRACT_AAB),
+                            extractedApksPath = output
+                        )
                     }
-                )
-            }
-        } ?: run {
-            updateState { 
-                it.copy(
-                    loading = false,
-                    errorMsg = ErrorMsg(
-                        type = ErrorType.INVALID_SETTINGS
-                    )
-                )
-            }
+                },
+                onFailure = { errorMsg ->
+                    updateState { it.copy(loading = false, errorMsg = errorMsg) }
+                }
+            )
         }
     }
 
     private fun installApks(extractorFormData: ExtractorFormData) {
         updateState { it.copy(loading = true) }
-
         extractorFormData.settingsData?.let { settingsData ->
-            val apksInstall = ApksInstall(settingsData.adbPath)
-
             viewModelScope.launch {
-                apksInstall.installApks(
+                nativeExtractor.installApks(
                     apksPath = _extractorState.value.extractedApksPath,
+                    settingsData = settingsData,
                     onSuccess = {
-                        updateState { 
+                        updateState {
                             it.copy(
                                 loading = false,
-                                successMsg = SuccessMsg(
-                                    type = SuccessMsgType.INSTALL_APKS
-                                )
+                                successMsg = SuccessMsg(type = SuccessMsgType.INSTALL_APKS)
                             )
                         }
                     },
@@ -200,34 +164,23 @@ class ExtractorViewModel(
                     }
                 )
             }
-        } ?: run {
-            updateState { 
-                it.copy(
-                    loading = false,
-                    errorMsg = ErrorMsg(
-                        type = ErrorType.INVALID_SETTINGS
-                    )
-                )
-            }
+        } ?: updateState {
+            it.copy(loading = false, errorMsg = ErrorMsg(type = ErrorType.INVALID_SETTINGS))
         }
     }
 
     private fun installApk(extractorFormData: ExtractorFormData) {
         updateState { it.copy(loading = true) }
-
         extractorFormData.settingsData?.let { settingsData ->
-            val apkInstall = ApkInstall(settingsData.adbPath)
-
             viewModelScope.launch {
-                apkInstall.installApk(
+                nativeExtractor.installApk(
                     apkPath = _extractorState.value.extractedApksPath,
+                    settingsData = settingsData,
                     onSuccess = {
-                        updateState { 
+                        updateState {
                             it.copy(
                                 loading = false,
-                                successMsg = SuccessMsg(
-                                    type = SuccessMsgType.INSTALL_APKS
-                                )
+                                successMsg = SuccessMsg(type = SuccessMsgType.INSTALL_APKS)
                             )
                         }
                     },
@@ -236,15 +189,8 @@ class ExtractorViewModel(
                     }
                 )
             }
-        } ?: run {
-            updateState { 
-                it.copy(
-                    loading = false,
-                    errorMsg = ErrorMsg(
-                        type = ErrorType.INVALID_SETTINGS
-                    )
-                )
-            }
+        } ?: updateState {
+            it.copy(loading = false, errorMsg = ErrorMsg(type = ErrorType.INVALID_SETTINGS))
         }
     }
     private fun setShowKeystoreRemoveDialog(show: Boolean) {

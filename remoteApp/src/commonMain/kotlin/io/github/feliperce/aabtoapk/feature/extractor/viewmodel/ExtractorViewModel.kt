@@ -12,6 +12,7 @@ import io.github.feliperce.aabtoapk.feature.extractor.state.ExtractorUiState
 import io.github.feliperce.aabtoapk.utils.format.convertMegaByteToBytesLong
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
+import io.github.feliperce.aabtoapk.feature.extractor.mapper.toErrorMsg
 import kotlinx.coroutines.launch
 import ui.handler.DefaultErrorMsg
 import ui.handler.DefaultErrorType
@@ -156,7 +157,7 @@ class ExtractorViewModel(
                                 updateState { it.copy(extractorResponseDto = res.data) }
                             }
                             is Resource.Error -> {
-                                updateState { it.copy(errorMsg = res.error ?: DefaultErrorMsg(type = DefaultErrorType.GENERIC)) }
+                                updateState { it.copy(errorMsg = res.error?.toErrorMsg() ?: DefaultErrorMsg(type = DefaultErrorType.GENERIC)) }
                             }
                             is Resource.Loading -> {
                                 updateState { it.copy(loading = res.isLoading) }

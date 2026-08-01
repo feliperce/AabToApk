@@ -30,9 +30,13 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
             implementation(libs.koin.android)
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.serialization.json)
         }
         commonMain.dependencies {
             implementation(projects.sharedui)
+            implementation(projects.sharedRemote)
             implementation(projects.extractor)
             implementation(compose.runtime)
             implementation(compose.foundation)

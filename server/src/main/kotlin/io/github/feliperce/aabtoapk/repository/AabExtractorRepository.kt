@@ -116,12 +116,14 @@ class AabExtractorRepository(
             keystoreInfoDto
         }
 
+        var signConfigError = false
         extractor.setSignConfig(
             keystorePath = keystore.path,
             keystorePassword = keystore.password,
             keyPassword = keystore.keyPassword,
             keyAlias = keystore.keyAlias,
             onFailure = {
+                signConfigError = true
                 trySend(
                     Resource.Error(
                         error = ErrorResponseType.KEYSTORE.toErrorResponse("Error setting keystore config")
@@ -129,6 +131,10 @@ class AabExtractorRepository(
                 )
             }
         )
+        if (signConfigError) {
+            close()
+            return@callbackFlow
+        }
 
         extractor.aabToApks(
             apksFileName = hash,

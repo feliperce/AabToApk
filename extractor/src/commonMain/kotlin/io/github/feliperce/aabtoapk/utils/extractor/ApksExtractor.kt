@@ -92,6 +92,7 @@ class ApksExtractor(
 
                     onSuccess(absolutPath, newApksFileName)
                 }.onFailure { failure ->
+                    failure.printStackTrace()
                     onFailure(
                         ErrorMsg(
                             type = ErrorType.AAB_EXTRACT_FAILURE

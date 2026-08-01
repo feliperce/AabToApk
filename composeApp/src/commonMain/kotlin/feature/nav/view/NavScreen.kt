@@ -46,7 +46,9 @@ fun NavScreen() {
             }
         },
         bottomBar = {
-            DefaultBottomNavigation(navController)
+            if (bottomNavigationItems.size > 1) {
+                DefaultBottomNavigation(navController)
+            }
         }
     ) { paddingValues ->
         Column(

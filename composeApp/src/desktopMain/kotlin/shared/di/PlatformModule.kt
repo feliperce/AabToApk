@@ -3,6 +3,8 @@ package shared.di
 import data.local.db.ExtractorDatabase
 import data.local.db.getRoomDatabase
 import feature.extractor.viewmodel.ExtractorViewModel
+import feature.extractor.DesktopNativeExtractor
+import feature.extractor.NativeExtractor
 import feature.nav.viewmodel.NavViewModel
 import feature.settings.viewmodel.SettingsViewModel
 import org.koin.core.module.Module
@@ -20,6 +22,8 @@ actual class PlatformModule {
             val db = get<ExtractorDatabase>()
             db.extractorDao()
         }
+
+        single<NativeExtractor> { DesktopNativeExtractor() }
 
         viewModelOf(::ExtractorViewModel)
         viewModelOf(::SettingsViewModel)
