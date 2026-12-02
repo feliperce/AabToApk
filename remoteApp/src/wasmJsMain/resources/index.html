@@ -2,12 +2,19 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>AabToApk</title>
     <link rel="icon" type="image/x-icon" href="ic_aabtoapk.ico">
+    <link rel="preload" href="remoteApp.wasm" as="fetch" crossorigin>
+    <link rel="preload" href="skiko.wasm" as="fetch" crossorigin>
     <link type="text/css" rel="stylesheet" href="styles.css">
-    <script type="application/javascript" src="remoteApp.js"></script>
+    <script src="importmap-loader.js"></script>
+    <script type="module" src="remoteApp.mjs"></script>
 </head>
 <body>
+<div id="loader" class="loader-container" aria-label="Loading AabToApk">
+    <div class="loader-spinner"></div>
+    <p class="loader-text">Loading AabToApk...</p>
+</div>
 </body>
 </html>

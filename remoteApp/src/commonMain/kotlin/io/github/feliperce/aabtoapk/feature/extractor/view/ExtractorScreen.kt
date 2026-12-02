@@ -60,7 +60,6 @@ import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import org.koin.compose.viewmodel.koinViewModel
 import ui.components.*
@@ -129,6 +128,7 @@ fun ExtractorScreen() {
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             Footer()
@@ -136,14 +136,14 @@ fun ExtractorScreen() {
     ) { paddingValues ->
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(paddingValues),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.TopCenter
         ) {
             Column(
                 modifier = Modifier
-                    .width(1000.dp)
-                    .fillMaxHeight()
+                    .widthIn(max = 1000.dp)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
                 ExtractorContent(
@@ -272,14 +272,15 @@ fun ExtractorContent(
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MarginPaddingSizeMedium),
+            horizontalArrangement = Arrangement.spacedBy(MarginPaddingSizeMedium, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(MarginPaddingSizeSmall)
         ) {
             Button(
-                modifier = Modifier
-                    .padding(top = MarginPaddingSizeMedium)
-                    .width(buttonsWidth),
+                modifier = Modifier.width(buttonsWidth),
                 onClick = onUploadButtonClick,
                 enabled = !isLoading,
                 content = {
@@ -299,11 +300,6 @@ fun ExtractorContent(
                 visible = extractorResponseDto != null
             ) {
                 TweenButton(
-                    modifier = Modifier
-                        .padding(
-                            top = MarginPaddingSizeMedium,
-                            start = MarginPaddingSizeMedium
-                        ),
                     text = stringResource(Res.string.download),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Purple600
@@ -323,6 +319,7 @@ fun Footer() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
             .padding(
                 top = MarginPaddingSizeMedium,
                 end = MarginPaddingSizeMedium,

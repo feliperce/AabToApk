@@ -1,5 +1,5 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-import org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpackConfig
+import org.jetbrains.kotlin.gradle.dsl.KotlinBrowserBundler
 import java.util.Properties
 
 plugins {
@@ -24,18 +24,10 @@ buildConfig {
 }
 
 kotlin {
-    @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         outputModuleName.set("remoteApp")
-        browser {
-            val projectDirPath = project.projectDir.path
-            commonWebpackConfig {
-                outputFileName = "remoteApp.js"
-                devServer = (devServer ?: KotlinWebpackConfig.DevServer()).apply {
-                    static(projectDirPath)
-                }
-            }
-        }
+        @OptIn(ExperimentalWasmDsl::class)
+        browser(KotlinBrowserBundler.NONE)
         binaries.executable()
     }
 

@@ -1,3 +1,4 @@
+import org.jetbrains.compose.desktop.application.dsl.AotMode
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -99,6 +100,15 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "MainKt"
+
+        buildTypes.release {
+            proguard {
+                isEnabled.set(false)
+            }
+            aot {
+                mode = AotMode.AppCdsAuto
+            }
+        }
 
         nativeDistributions {
             modules("jdk.unsupported")

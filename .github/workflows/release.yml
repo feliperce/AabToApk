@@ -28,7 +28,7 @@ jobs:
         run: ./gradlew clean
 
       - name: Package for ${{ matrix.os }}
-        run: ./gradlew composeApp:packageDistributionForCurrentOS
+        run: ./gradlew composeApp:packageReleaseDistributionForCurrentOS
         
       - name: Build Android
         if: matrix.os == 'ubuntu-latest'
@@ -39,7 +39,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: linux-artifact
-          path: /home/runner/work/AabToApk/AabToApk/composeApp/build/compose/binaries/main/deb/*.deb
+          path: /home/runner/work/AabToApk/AabToApk/composeApp/build/compose/binaries/main-release/deb/*.deb
 
       - name: Upload Android artifact
         if: matrix.os == 'ubuntu-latest'
@@ -53,14 +53,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: macos-artifact
-          path: /Users/runner/work/AabToApk/AabToApk/composeApp/build/compose/binaries/main/dmg/*.dmg
+          path: /Users/runner/work/AabToApk/AabToApk/composeApp/build/compose/binaries/main-release/dmg/*.dmg
 
       - name: Upload Windows artifact
         if: matrix.os == 'windows-latest'
         uses: actions/upload-artifact@v4
         with:
           name: windows-artifact
-          path: D:\a\AabToApk\AabToApk\composeApp\build\compose\binaries\main\msi\*.msi
+          path: D:\a\AabToApk\AabToApk\composeApp\build\compose\binaries\main-release\msi\*.msi
 
   release:
     runs-on: ubuntu-latest
