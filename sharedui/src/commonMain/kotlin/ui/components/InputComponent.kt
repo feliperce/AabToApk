@@ -18,13 +18,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
-import io.github.vinceglb.filekit.compose.rememberDirectoryPickerLauncher
-import io.github.vinceglb.filekit.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.core.PickerMode
-import io.github.vinceglb.filekit.core.PickerType
-import io.github.vinceglb.filekit.core.PlatformDirectory
-import io.github.vinceglb.filekit.core.PlatformFile
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.path
+import androidx.compose.ui.tooling.preview.Preview
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -50,7 +50,7 @@ fun SpinnerTextInput(
         onExpandedChange = { expanded = !expanded },
     ) {
         OutlinedTextField(
-            modifier = modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, isEnabled),
+            modifier = modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, isEnabled),
             value = selectedOptionText,
             onValueChange = {
                 selectedItem = if (it.isBlank()) {
@@ -147,8 +147,7 @@ fun FilePickerTextField(
     enabled: Boolean = true,
     supportingText: String? = null,
     onFileResult: (fileResult: PlatformFile) -> Unit = {},
-    fileType: PickerType = PickerType.File(),
-    selectionMode: PickerMode<PlatformFile> = PickerMode.Single,
+    fileType: FileKitType = FileKitType.File(),
     pickerTitle: String? = null
 ) {
     var text by remember { mutableStateOf(initialText) }
@@ -159,14 +158,17 @@ fun FilePickerTextField(
         }
     }
 
+    val dialogSettings = remember(pickerTitle) {
+        createDialogSettings(pickerTitle)
+    }
+
     val pickerLauncher = rememberFilePickerLauncher(
-        mode = selectionMode,
         type = fileType,
-        title = pickerTitle
+        dialogSettings = dialogSettings
     ) { file ->
-        file?.let{
+        file?.let {
             onFileResult(it)
-            text = it.path ?: it.name
+            text = it.path.ifEmpty { it.name }
         }
     }
 
@@ -193,7 +195,7 @@ fun DirectoryPickerTextField(
     label: String? = null,
     supportingText: String? = null,
     enabled: Boolean = true,
-    onDirectoryResult: (fileResult: PlatformDirectory) -> Unit = {},
+    onDirectoryResult: (fileResult: PlatformFile) -> Unit = {},
     pickerTitle: String? = null
 ) {
     var text by remember { mutableStateOf(initialText) }
@@ -204,12 +206,16 @@ fun DirectoryPickerTextField(
         }
     }
 
+    val dialogSettings = remember(pickerTitle) {
+        createDialogSettings(pickerTitle)
+    }
+
     val pickerLauncher = rememberDirectoryPickerLauncher(
-        title = pickerTitle
+        dialogSettings = dialogSettings
     ) { directory ->
         directory?.let {
             onDirectoryResult(it)
-            text = it.path ?: ""
+            text = it.path
         }
     }
 
@@ -293,11 +299,11 @@ data class RadioItem(
     var isSelected: Boolean = false
 )
 
-val aabInputType: PickerType = PickerType.File(
+val aabInputType: FileKitType = FileKitType.File(
     extensions = listOf("aab")
 )
 
-val keystoreInputType: PickerType = PickerType.File(
+val keystoreInputType: FileKitType = FileKitType.File(
     extensions = listOf("keystore", "jks")
 )
 

@@ -3,7 +3,9 @@ package utils
 import ca.gosyer.appdirs.AppDirs
 
 fun getUserDataDirPath(): String {
-    val appDirs = AppDirs("AabToApk", "feliperce")
+    val appDirs = AppDirs {
+        appName = "AabToApk"
+        appAuthor = "feliperce"
+    }
     return appDirs.getUserDataDir()
 }
-

@@ -1,17 +1,17 @@
-import com.android.build.gradle.internal.cxx.configure.gradleLocalProperties
-
 plugins {
     alias(libs.plugins.ktor)
     alias(libs.plugins.kotlinJvm)
     application
-    kotlin("plugin.serialization") version "2.0.20"
-    id("com.github.gmazzo.buildconfig") version "5.5.0"
+    alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.buildconfig)
 }
+
 buildConfig {
 }
 
 group = "io.github.feliperce.aabtoapk"
 version = "1.0.0"
+
 application {
     mainClass.set("io.github.feliperce.aabtoapk.ApplicationKt")
     //applicationDefaultJvmArgs = listOf("-Dio.ktor.development=${extra["io.ktor.development"] ?: "false"}")

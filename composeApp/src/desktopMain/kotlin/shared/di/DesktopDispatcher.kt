@@ -1,11 +1,13 @@
 package shared.di
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.swing.Swing
 import kotlinx.coroutines.test.setMain
 import javax.swing.SwingUtilities
 
 object DesktopDispatcher {
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun initialize() {
         try {
             Dispatchers.setMain(Dispatchers.Swing)

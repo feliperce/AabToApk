@@ -1,9 +1,9 @@
 package io.github.feliperce.aabtoapk.data.local.entity
 
 import io.github.feliperce.aabtoapk.data.local.ExtractorDb
-import org.jetbrains.exposed.dao.IntEntity
-import org.jetbrains.exposed.dao.IntEntityClass
-import org.jetbrains.exposed.dao.id.EntityID
+import org.jetbrains.exposed.v1.core.dao.id.EntityID
+import org.jetbrains.exposed.v1.dao.IntEntity
+import org.jetbrains.exposed.v1.dao.IntEntityClass
 
 class ExtractedFileEntity(id: EntityID<Int>) : IntEntity(id) {
     companion object : IntEntityClass<ExtractedFileEntity>(ExtractorDb.ExtractedFiles)

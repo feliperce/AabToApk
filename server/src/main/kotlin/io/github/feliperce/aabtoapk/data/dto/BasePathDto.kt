@@ -1,6 +1,6 @@
 package io.github.feliperce.aabtoapk.data.dto
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 data class BasePathDto(
     val id: Int = -1,

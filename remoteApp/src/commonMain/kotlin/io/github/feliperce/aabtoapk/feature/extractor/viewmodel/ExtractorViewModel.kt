@@ -13,6 +13,9 @@ import io.github.feliperce.aabtoapk.utils.format.convertMegaByteToBytesLong
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import io.github.feliperce.aabtoapk.feature.extractor.mapper.toErrorMsg
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.readBytes
+import io.github.vinceglb.filekit.size
 import kotlinx.coroutines.launch
 import ui.handler.DefaultErrorMsg
 import ui.handler.DefaultErrorType
@@ -70,7 +73,7 @@ class ExtractorViewModel(
                             val file = intent.file
                             val fileBytes = file.readBytes()
                             val fileName = file.name
-                            val fileSize = file.getSize() ?: 0
+                            val fileSize = file.size()
                             updateState { 
                                 it.copy(
                                     aabFileDto = it.aabFileDto.copy(

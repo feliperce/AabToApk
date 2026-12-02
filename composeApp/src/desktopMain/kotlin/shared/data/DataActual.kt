@@ -2,9 +2,8 @@ package shared.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.room.Room
-import androidx.room.RoomDatabase
-import ca.gosyer.appdirs.AppDirs
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
 import data.local.db.ExtractorDatabase
 import shared.settings.AppSettings
 import shared.settings.createDataStore

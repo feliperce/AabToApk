@@ -1,7 +1,9 @@
 package data.local.db
 
-import androidx.room.Database
-import androidx.room.RoomDatabase
+import androidx.room3.ConstructedBy
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import data.local.dao.ExtractorDao
 import data.local.entity.KeystoreEntity
@@ -14,20 +16,18 @@ import kotlinx.coroutines.Dispatchers
     version = 1,
     exportSchema = true
 )
-abstract class ExtractorDatabase : RoomDatabase(), DB {
+@ConstructedBy(ExtractorDatabaseConstructor::class)
+abstract class ExtractorDatabase : RoomDatabase() {
     abstract fun extractorDao(): ExtractorDao
-
-    override fun clearAllTables() {
-        super.clearAllTables()
-    }
 
     companion object {
         const val DATABASE_NAME = "extractor.db"
     }
 }
 
-interface DB {
-    fun clearAllTables(): Unit {}
+@Suppress("KotlinNoActualForExpect")
+expect object ExtractorDatabaseConstructor : RoomDatabaseConstructor<ExtractorDatabase> {
+    override fun initialize(): ExtractorDatabase
 }
 
 fun getRoomDatabase(

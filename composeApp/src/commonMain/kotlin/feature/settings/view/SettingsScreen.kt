@@ -13,7 +13,8 @@ import feature.settings.model.SettingsFormData
 import feature.settings.model.SettingsFormDataCallback
 import feature.settings.state.SettingsIntent
 import feature.settings.viewmodel.SettingsViewModel
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import io.github.vinceglb.filekit.path
+import androidx.compose.ui.tooling.preview.Preview
 import org.koin.compose.viewmodel.koinViewModel
 import ui.components.DirectoryPickerTextField
 import ui.theme.MarginPaddingSizeMedium
@@ -124,7 +125,7 @@ fun SettingsContent(
                 modifier = defaultModifier,
                 initialText = settingsFormData.adbPath,
                 onDirectoryResult = {
-                    onSettingsFormChange(settingsFormData.copy(adbPath = it.path ?: ""))
+                    onSettingsFormChange(settingsFormData.copy(adbPath = it.path))
                 },
                 label = stringResource(Res.string.adb_dir_path),
                 pickerTitle = stringResource(Res.string.adb_directory)
@@ -134,7 +135,7 @@ fun SettingsContent(
                 modifier = defaultModifier,
                 initialText = settingsFormData.buildToolsPath,
                 onDirectoryResult = {
-                    onSettingsFormChange(settingsFormData.copy(buildToolsPath = it.path ?: ""))
+                    onSettingsFormChange(settingsFormData.copy(buildToolsPath = it.path))
                 },
                 label = stringResource(Res.string.build_tools_dir_path),
                 pickerTitle = stringResource(Res.string.build_tools_directory)
@@ -144,7 +145,7 @@ fun SettingsContent(
                 modifier = defaultModifier,
                 initialText = settingsFormData.outputApksPath,
                 onDirectoryResult = {
-                    onSettingsFormChange(settingsFormData.copy(outputApksPath = it.path ?: ""))
+                    onSettingsFormChange(settingsFormData.copy(outputApksPath = it.path))
                 },
                 label = stringResource(Res.string.output_dir_path),
                 pickerTitle = stringResource(Res.string.output_directory)

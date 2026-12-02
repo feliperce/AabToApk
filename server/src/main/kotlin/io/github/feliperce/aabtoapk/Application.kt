@@ -140,7 +140,7 @@ fun Application.module() {
                                         )
                                         hasError = true
                                     } else {
-                                        val fileBytes = part.provider().readRemaining().readByteArray()
+                                        val fileBytes = part.provider().readBuffer().readByteArray()
                                         keystoreInfoDto = KeystoreInfoDto(
                                             keyAlias = alias,
                                             password = keystorePassword,
@@ -180,13 +180,13 @@ fun Application.module() {
                         }
                         else -> { }
                     }
-                    part.dispose()
+                    part.release()
                 }
 
                 if (!hasError && aabFile != null) {
                     viewModel.extract(
                         fileName = aabFileName,
-                        aabFile = aabFile!!,
+                        aabFile = aabFile,
                         keystoreInfoDto = keystoreInfoDto,
                         extractorOption = extractorOption
                     ).collect { res ->

@@ -1,9 +1,11 @@
 package io.github.feliperce.aabtoapk.utils.date
 
-import kotlinx.datetime.*
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
-fun getCurrentInstant() =
+fun getCurrentInstant(): Instant =
     Clock.System.now()
 
-fun Instant.addHour(hour: Int) =
-    plus(1, DateTimeUnit.HOUR)
+fun Instant.addHour(hour: Int): Instant =
+    plus(hour.hours)

@@ -42,7 +42,8 @@ import feature.extractor.model.ExtractorFormData
 import feature.extractor.model.ExtractorFormDataCallback
 import feature.extractor.state.ExtractorIntent
 import feature.extractor.viewmodel.ExtractorViewModel
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import io.github.vinceglb.filekit.path
+import androidx.compose.ui.tooling.preview.Preview
 import org.koin.compose.viewmodel.koinViewModel
 import ui.components.*
 import ui.theme.MarginPaddingSizeMedium
@@ -450,7 +451,7 @@ fun KeystoreSignForm(
                 onFormDataChange(
                     extractorFormData.copy(
                         keystore = extractorFormData.keystore.copy(
-                            path = it.path ?: ""
+                            path = it.path
                         )
                     )
                 )
@@ -556,7 +557,7 @@ fun OutputForm(
             initialText = extractorFormData.aabPath,
             enabled = !isLoading,
             onFileResult = {
-                onFormDataChange(extractorFormData.copy(aabPath = it.path ?: ""))
+                onFormDataChange(extractorFormData.copy(aabPath = it.path))
             },
             label = stringResource(Res.string.aab_path),
             fileType = aabInputType,

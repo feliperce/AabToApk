@@ -28,4 +28,4 @@ jobs:
         
       - name: Build Android
         if: matrix.os == 'ubuntu-latest'
-        run: ./gradlew composeApp:assembleRelease
+        run: ./gradlew androidApp:assembleRelease

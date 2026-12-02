@@ -6,9 +6,10 @@ import io.github.feliperce.aabtoapk.data.local.entity.BasePathEntity
 import io.github.feliperce.aabtoapk.data.mapper.toBasePathDto
 import io.github.feliperce.aabtoapk.data.mapper.toBasePathDtoList
 import io.github.feliperce.aabtoapk.utils.date.getCurrentInstant
-import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
-import org.jetbrains.exposed.sql.deleteWhere
-import org.jetbrains.exposed.sql.transactions.transaction
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.lessEq
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
 class BasePathDao {
     fun insert(

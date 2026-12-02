@@ -1,6 +1,6 @@
 import aabtoapk.composeapp.generated.resources.Res
 import aabtoapk.composeapp.generated.resources.ic_aabtoapk
-import androidx.compose.material.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.window.*
 import di.initKoin

@@ -32,7 +32,7 @@ jobs:
         
       - name: Build Android
         if: matrix.os == 'ubuntu-latest'
-        run: ./gradlew composeApp:assembleRelease
+        run: ./gradlew androidApp:assembleRelease
 
       - name: Upload Linux artifact
         if: matrix.os == 'ubuntu-latest'
@@ -46,7 +46,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-artifact
-          path: /home/runner/work/AabToApk/AabToApk/composeApp/build/outputs/apk/release/*.apk 
+          path: /home/runner/work/AabToApk/AabToApk/androidApp/build/outputs/apk/release/*.apk 
 
       - name: Upload macOS artifact
         if: matrix.os == 'macOS-latest'
