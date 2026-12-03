@@ -39,6 +39,7 @@ android {
 
 dependencies {
     implementation(projects.composeApp)
+    implementation(projects.sharedui)
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.material3)
     implementation(libs.koin.android)

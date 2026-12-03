@@ -45,4 +45,22 @@
     <string name="error_extract_aab">Error on Extract aab</string>
     <string name="install_apk_error">INSTALL APK ERROR</string>
     <string name="error_install_apks">Error on install APKS</string>
+    <string name="cancel">Cancel</string>
+    <string name="open_settings">Open settings</string>
+    <string name="drop_aab_hint">Drag &amp; drop an .aab file here or click to browse</string>
+    <string name="drop_keystore_hint">Drag &amp; drop a .keystore / .jks file here or click to browse</string>
+    <string name="drop_file_active">Release to select file</string>
+    <string name="output_format">Output format</string>
+    <string name="extraction_ready">Ready to install</string>
+    <string name="android_tools">Android SDK Tools</string>
+    <string name="android_tools_subtitle">Paths used to build and install APK/APKS packages</string>
+    <string name="output_section">Output Destination</string>
+    <string name="output_section_subtitle">Folder where extracted files will be saved</string>
+    <string name="configured">Configured</string>
+    <string name="not_configured">Pending</string>
+    <string name="extracting">Processing...</string>
+    <string name="extractor_subtitle">Extract and install APK or APKS from Android App Bundles</string>
+    <string name="keystore_subtitle">Optional signing profile saved locally</string>
+    <string name="settings_subtitle">Configure local SDK tools and output directory</string>
+    <string name="toggle_navigation">Toggle navigation</string>
 </resources>

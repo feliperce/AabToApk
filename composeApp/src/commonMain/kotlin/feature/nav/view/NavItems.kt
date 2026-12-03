@@ -1,14 +1,11 @@
 package feature.nav.view
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.ui.graphics.vector.ImageVector
-import aabtoapk.composeapp.generated.resources.Res
-import aabtoapk.composeapp.generated.resources.extractor_title
-import aabtoapk.composeapp.generated.resources.settings_title
-import aabtoapk.composeapp.generated.resources.extractor_label
-import aabtoapk.composeapp.generated.resources.settings_label
-import org.jetbrains.compose.resources.stringResource
 
 sealed class Screen(val title: String, val route: String) {
     data object ExtractorScreen : Screen("AabToApk", "extractor")
@@ -18,6 +15,7 @@ sealed class Screen(val title: String, val route: String) {
 data class BottomNavigationItem(
     val route: String,
     val icon: ImageVector,
+    val unselectedIcon: ImageVector,
     val iconContentDescription: String,
     val label: String
 )
@@ -26,7 +24,8 @@ val bottomNavigationItems = if (shared.platform.isAndroid) {
     listOf(
         BottomNavigationItem(
             route = Screen.ExtractorScreen.route,
-            icon = Icons.Default.SwapHoriz,
+            icon = Icons.Rounded.Unarchive,
+            unselectedIcon = Icons.Outlined.Unarchive,
             iconContentDescription = "Extractor",
             label = "Extractor"
         )
@@ -35,13 +34,15 @@ val bottomNavigationItems = if (shared.platform.isAndroid) {
     listOf(
         BottomNavigationItem(
             route = Screen.ExtractorScreen.route,
-            icon = Icons.Default.SwapHoriz,
+            icon = Icons.Rounded.Unarchive,
+            unselectedIcon = Icons.Outlined.Unarchive,
             iconContentDescription = "Extractor",
             label = "Extractor"
         ),
         BottomNavigationItem(
             route = Screen.SettingsScreen.route,
-            icon = Icons.Filled.Settings,
+            icon = Icons.Rounded.Settings,
+            unselectedIcon = Icons.Outlined.Settings,
             iconContentDescription = "Settings",
             label = "Settings"
         )

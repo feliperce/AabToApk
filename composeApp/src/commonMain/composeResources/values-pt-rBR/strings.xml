@@ -45,4 +45,22 @@
     <string name="error_extract_aab">Erro ao extrair aab</string>
     <string name="install_apk_error">ERRO AO INSTALAR APK</string>
     <string name="error_install_apks">Erro ao instalar APKS</string>
+    <string name="cancel">Cancelar</string>
+    <string name="open_settings">Abrir configurações</string>
+    <string name="drop_aab_hint">Arraste um arquivo .aab aqui ou clique para selecionar</string>
+    <string name="drop_keystore_hint">Arraste um arquivo .keystore / .jks aqui ou clique para selecionar</string>
+    <string name="drop_file_active">Solte para selecionar o arquivo</string>
+    <string name="output_format">Formato de saída</string>
+    <string name="extraction_ready">Pronto para instalar</string>
+    <string name="android_tools">Ferramentas do Android SDK</string>
+    <string name="android_tools_subtitle">Caminhos usados para gerar e instalar pacotes APK/APKS</string>
+    <string name="output_section">Destino de Saída</string>
+    <string name="output_section_subtitle">Pasta onde os arquivos extraídos serão salvos</string>
+    <string name="configured">Configurado</string>
+    <string name="not_configured">Pendente</string>
+    <string name="extracting">Processando...</string>
+    <string name="extractor_subtitle">Extraia e instale APK ou APKS a partir de Android App Bundles</string>
+    <string name="keystore_subtitle">Perfil de assinatura opcional salvo localmente</string>
+    <string name="settings_subtitle">Configure ferramentas locais do SDK e pasta de saída</string>
+    <string name="toggle_navigation">Alternar navegação</string>
 </resources>
