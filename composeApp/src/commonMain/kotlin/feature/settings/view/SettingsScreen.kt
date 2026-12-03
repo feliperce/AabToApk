@@ -1,6 +1,8 @@
 package feature.settings.view
 
 import aabtoapk.composeapp.generated.resources.Res
+import aabtoapk.composeapp.generated.resources.aapt2_binary_missing
+import aabtoapk.composeapp.generated.resources.adb_binary_missing
 import aabtoapk.composeapp.generated.resources.adb_dir_path
 import aabtoapk.composeapp.generated.resources.adb_directory
 import aabtoapk.composeapp.generated.resources.android_tools
@@ -8,12 +10,15 @@ import aabtoapk.composeapp.generated.resources.android_tools_subtitle
 import aabtoapk.composeapp.generated.resources.build_tools_dir_path
 import aabtoapk.composeapp.generated.resources.build_tools_directory
 import aabtoapk.composeapp.generated.resources.configured
+import aabtoapk.composeapp.generated.resources.detect_sdk
 import aabtoapk.composeapp.generated.resources.not_configured
 import aabtoapk.composeapp.generated.resources.output_dir_path
 import aabtoapk.composeapp.generated.resources.output_directory
 import aabtoapk.composeapp.generated.resources.output_section
 import aabtoapk.composeapp.generated.resources.output_section_subtitle
 import aabtoapk.composeapp.generated.resources.save_settings
+import aabtoapk.composeapp.generated.resources.sdk_detected_success
+import aabtoapk.composeapp.generated.resources.sdk_not_found
 import aabtoapk.composeapp.generated.resources.settings_changed_success
 import aabtoapk.composeapp.generated.resources.settings_subtitle
 import aabtoapk.composeapp.generated.resources.settings_title
@@ -23,6 +28,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderCopy
@@ -42,6 +49,7 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,14 +67,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import feature.settings.model.SettingsFormData
 import feature.settings.model.SettingsFormDataCallback
+import feature.settings.state.SdkDetectionStatus
 import feature.settings.state.SettingsIntent
 import feature.settings.viewmodel.SettingsViewModel
 import io.github.feliperce.aabtoapk.utils.extractor.SuccessMsgType
 import io.github.vinceglb.filekit.path
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import shared.platform.SettingsPathValidation
 import ui.components.DirectoryPickerTextField
 import ui.components.FormCard
+import ui.components.PlatformVerticalScrollbar
 import ui.theme.AabToApkTheme
 import ui.theme.LocalSemanticColors
 
@@ -123,6 +134,25 @@ fun SettingsScreen(
         }
     }
 
+    val sdkDetectedMsg = stringResource(Res.string.sdk_detected_success)
+    val sdkNotFoundMsg = stringResource(Res.string.sdk_not_found)
+
+    LaunchedEffect(settingsUiState.sdkDetectionEventId) {
+        if (settingsUiState.sdkDetectionEventId > 0) {
+            val message = when (settingsUiState.sdkDetectionStatus) {
+                SdkDetectionStatus.FOUND -> sdkDetectedMsg
+                SdkDetectionStatus.NOT_FOUND -> sdkNotFoundMsg
+                SdkDetectionStatus.NONE -> ""
+            }
+            if (message.isNotEmpty()) {
+                snackbarHostState.showSnackbar(
+                    message = message,
+                    duration = SnackbarDuration.Short
+                )
+            }
+        }
+    }
+
     val settingsFormDataCallback = SettingsFormDataCallback(
         onSaveButtonClick = {
             settingsViewModel.sendIntent(
@@ -131,27 +161,43 @@ fun SettingsScreen(
             settingsViewModel.sendIntent(
                 SettingsIntent.SaveIsFirstAccess(false)
             )
+        },
+        onDetectSdkClick = {
+            settingsViewModel.sendIntent(SettingsIntent.DetectAndroidSdk)
         }
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        contentAlignment = Alignment.TopStart
-    ) {
-        SettingsContent(
+    val scrollState = rememberScrollState()
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
             modifier = Modifier
-                .widthIn(max = 820.dp)
-                .fillMaxWidth()
-                .padding(
-                    horizontal = if (shared.platform.isDesktop) 32.dp else 16.dp,
-                    vertical = if (shared.platform.isDesktop) 24.dp else 16.dp
-                ),
-            settingsFormData = settingsFormData,
-            settingsFormDataCallback = settingsFormDataCallback,
-            isFormValid = settingsUiState.isFormValid,
-            onSettingsFormChange = onFormDataChange
+                .fillMaxSize()
+                .verticalScroll(scrollState),
+            contentAlignment = Alignment.TopStart
+        ) {
+            SettingsContent(
+                modifier = Modifier
+                    .widthIn(max = 820.dp)
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = if (shared.platform.isDesktop) 32.dp else 16.dp,
+                        vertical = if (shared.platform.isDesktop) 24.dp else 16.dp
+                    ),
+                settingsFormData = settingsFormData,
+                pathValidation = settingsUiState.pathValidation,
+                settingsFormDataCallback = settingsFormDataCallback,
+                isFormValid = settingsUiState.isFormValid,
+                onSettingsFormChange = onFormDataChange
+            )
+        }
+
+        PlatformVerticalScrollbar(
+            scrollState = scrollState,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .padding(vertical = 6.dp, horizontal = 4.dp)
         )
     }
 }
@@ -162,28 +208,59 @@ fun SettingsContent(
     modifier: Modifier = Modifier,
     isFormValid: Boolean,
     settingsFormData: SettingsFormData,
+    pathValidation: SettingsPathValidation = SettingsPathValidation(),
     settingsFormDataCallback: SettingsFormDataCallback,
     onSettingsFormChange: (settingsFormData: SettingsFormData) -> Unit
 ) {
-    val sdkReady = settingsFormData.adbPath.isNotEmpty() && settingsFormData.buildToolsPath.isNotEmpty()
-    val outputReady = settingsFormData.outputApksPath.isNotEmpty()
+    val sdkReady = pathValidation.isAdbValid && pathValidation.isBuildToolsValid
+    val outputReady = pathValidation.isOutputValid
+    val adbBinaryMissing = settingsFormData.adbPath.isNotEmpty() && !pathValidation.isAdbValid
+    val aapt2BinaryMissing = settingsFormData.buildToolsPath.isNotEmpty() && !pathValidation.isBuildToolsValid
 
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         if (shared.platform.isDesktop) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(Res.string.settings_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = stringResource(Res.string.settings_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = stringResource(Res.string.settings_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(Res.string.settings_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                FilledTonalButton(
+                    onClick = settingsFormDataCallback.onDetectSdkClick,
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoFixHigh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(Res.string.detect_sdk),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
@@ -204,11 +281,21 @@ fun SettingsContent(
                             onSettingsFormChange(settingsFormData.copy(adbPath = it.path))
                         },
                         label = stringResource(Res.string.adb_dir_path),
+                        isError = adbBinaryMissing,
+                        supportingText = if (adbBinaryMissing) {
+                            stringResource(Res.string.adb_binary_missing)
+                        } else {
+                            null
+                        },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.Terminal,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (adbBinaryMissing) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 modifier = Modifier.size(18.dp)
                             )
                         },
@@ -222,11 +309,21 @@ fun SettingsContent(
                             onSettingsFormChange(settingsFormData.copy(buildToolsPath = it.path))
                         },
                         label = stringResource(Res.string.build_tools_dir_path),
+                        isError = aapt2BinaryMissing,
+                        supportingText = if (aapt2BinaryMissing) {
+                            stringResource(Res.string.aapt2_binary_missing)
+                        } else {
+                            null
+                        },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.Build,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (aapt2BinaryMissing) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 modifier = Modifier.size(18.dp)
                             )
                         },
@@ -328,9 +425,20 @@ private fun SettingsContentPreview() {
     AabToApkTheme {
         SettingsContent(
             settingsFormData = SettingsFormData(),
-            settingsFormDataCallback = SettingsFormDataCallback {},
+            settingsFormDataCallback = SettingsFormDataCallback(onSaveButtonClick = {}),
             isFormValid = true,
             onSettingsFormChange = {}
         )
+    }
+}
+
+@Preview
+@Composable
+private fun StatusBadgePreview() {
+    AabToApkTheme {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatusBadge(isConfigured = true)
+            StatusBadge(isConfigured = false)
+        }
     }
 }

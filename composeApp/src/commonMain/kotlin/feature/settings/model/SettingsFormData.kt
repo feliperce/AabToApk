@@ -7,5 +7,6 @@ data class SettingsFormData(
 )
 
 data class SettingsFormDataCallback(
-    val onSaveButtonClick: () -> Unit
+    val onSaveButtonClick: () -> Unit,
+    val onDetectSdkClick: () -> Unit = {}
 )

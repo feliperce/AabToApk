@@ -9,4 +9,5 @@ sealed class SettingsIntent {
     class UpdateFormData(val settingsFormData: SettingsFormData) : SettingsIntent()
     data object GetSettings : SettingsIntent()
     data object GetIsFirstAccess: SettingsIntent()
+    data object DetectAndroidSdk : SettingsIntent()
 }

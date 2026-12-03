@@ -10,6 +10,11 @@ import aabtoapk.composeapp.generated.resources.apk_installed_success
 import aabtoapk.composeapp.generated.resources.apks
 import aabtoapk.composeapp.generated.resources.apks_installed_success
 import aabtoapk.composeapp.generated.resources.cancel
+import aabtoapk.composeapp.generated.resources.clear_file
+import aabtoapk.composeapp.generated.resources.debug_keystore_missing
+import aabtoapk.composeapp.generated.resources.debug_keystore_ready
+import aabtoapk.composeapp.generated.resources.debug_keystore_subtitle
+import aabtoapk.composeapp.generated.resources.dismiss
 import aabtoapk.composeapp.generated.resources.drop_aab_hint
 import aabtoapk.composeapp.generated.resources.drop_file_active
 import aabtoapk.composeapp.generated.resources.drop_keystore_hint
@@ -22,7 +27,12 @@ import aabtoapk.composeapp.generated.resources.extraction_ready
 import aabtoapk.composeapp.generated.resources.extractor_label
 import aabtoapk.composeapp.generated.resources.extractor_subtitle
 import aabtoapk.composeapp.generated.resources.go_to_settings
+import aabtoapk.composeapp.generated.resources.hide_details
 import aabtoapk.composeapp.generated.resources.hide_password
+import aabtoapk.composeapp.generated.resources.hint_complete_keystore
+import aabtoapk.composeapp.generated.resources.hint_configure_settings
+import aabtoapk.composeapp.generated.resources.hint_debug_keystore_missing
+import aabtoapk.composeapp.generated.resources.hint_select_aab
 import aabtoapk.composeapp.generated.resources.install
 import aabtoapk.composeapp.generated.resources.install_apk_error
 import aabtoapk.composeapp.generated.resources.invalid_settings
@@ -34,6 +44,7 @@ import aabtoapk.composeapp.generated.resources.keystore_sign
 import aabtoapk.composeapp.generated.resources.keystore_sign_error
 import aabtoapk.composeapp.generated.resources.keystore_subtitle
 import aabtoapk.composeapp.generated.resources.name
+import aabtoapk.composeapp.generated.resources.open_folder
 import aabtoapk.composeapp.generated.resources.open_settings
 import aabtoapk.composeapp.generated.resources.output_format
 import aabtoapk.composeapp.generated.resources.pay_attention
@@ -42,15 +53,19 @@ import aabtoapk.composeapp.generated.resources.remove_keystore
 import aabtoapk.composeapp.generated.resources.remove_keystore_data
 import aabtoapk.composeapp.generated.resources.select_name_to_save_keystore
 import aabtoapk.composeapp.generated.resources.settings_need_configuration
+import aabtoapk.composeapp.generated.resources.show_details
 import aabtoapk.composeapp.generated.resources.show_password
 import aabtoapk.composeapp.generated.resources.sign_failure
 import aabtoapk.composeapp.generated.resources.universal_apk
+import aabtoapk.composeapp.generated.resources.use_debug_keystore
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,6 +73,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -71,8 +87,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Key
@@ -94,6 +115,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -107,6 +129,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import feature.extractor.model.ExtractorFormData
@@ -114,17 +137,26 @@ import feature.extractor.model.ExtractorFormDataCallback
 import feature.extractor.model.Keystore
 import feature.extractor.state.ExtractorIntent
 import feature.extractor.viewmodel.ExtractorViewModel
+import io.github.feliperce.aabtoapk.utils.extractor.AdbDevice
 import io.github.feliperce.aabtoapk.utils.extractor.ApksExtractor
 import io.github.feliperce.aabtoapk.utils.extractor.ErrorType
 import io.github.feliperce.aabtoapk.utils.extractor.SuccessMsgType
 import io.github.vinceglb.filekit.path
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import shared.platform.DebugKeystoreInfo
+import shared.platform.SettingsPathValidation
+import shared.platform.findDebugKeystore
+import shared.platform.openDirectoryInFileManager
+import shared.platform.validateSettingsPaths
 import ui.components.CardType
 import ui.components.ErrorDialog
 import ui.components.FilePickerTextField
 import ui.components.FormCard
 import ui.components.MessageCard
+import ui.components.PlatformVerticalScrollbar
 import ui.components.RadioGroup
 import ui.components.RadioItem
 import ui.components.SpinnerItem
@@ -132,52 +164,78 @@ import ui.components.SpinnerTextInput
 import ui.components.aabInputType
 import ui.components.keystoreInputType
 import ui.theme.AabToApkTheme
+import ui.theme.LocalSemanticColors
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExtractorScreen(
     snackbarHostState: SnackbarHostState,
+    extractorViewModel: ExtractorViewModel = koinViewModel(),
     onNavigateToSettings: () -> Unit = {}
 ) {
-    val extractorViewModel: ExtractorViewModel = koinViewModel()
-
     val extractorUiState by extractorViewModel.extractorState.collectAsState()
 
     var extractorFormData by remember {
         mutableStateOf(
             ExtractorFormData(
+                settingsData = extractorUiState.settingsData,
+                keystore = extractorUiState.keystore,
+                useDebugKeystore = extractorUiState.useDebugKeystore,
+                aabPath = extractorUiState.aabPath,
+                extractOptions = extractorUiState.extractOptions,
                 selectedExtractOption = extractorUiState.selectedExtractOption ?: RadioItem(text = "")
             )
         )
     }
 
     val showErrorDialog = remember { mutableStateOf(false) }
+    var lastHandledErrorId by remember { mutableStateOf(extractorUiState.errorMsg.id) }
+    var lastHandledSuccessId by remember { mutableStateOf(extractorUiState.successMsg.id) }
     var showKeystoreRemoveDialog by remember { mutableStateOf(false) }
+    var debugKeystoreInfo by remember { mutableStateOf(DebugKeystoreInfo()) }
+    var settingsValidation by remember { mutableStateOf<SettingsPathValidation?>(null) }
 
     val apksText = stringResource(Res.string.apks)
     val universalApkText = stringResource(Res.string.universal_apk)
 
     LaunchedEffect(Unit) {
-        val extractorOptionsList = listOf(
-            RadioItem(
-                id = ApksExtractor.ExtractorOption.APKS.name,
-                text = apksText,
-                data = ApksExtractor.ExtractorOption.APKS,
-                isSelected = true
-            ),
-            RadioItem(
-                id = ApksExtractor.ExtractorOption.UNIVERSAL_APK.name,
-                data = ApksExtractor.ExtractorOption.UNIVERSAL_APK,
-                text = universalApkText
+        if (extractorUiState.extractOptions.isEmpty()) {
+            val extractorOptionsList = listOf(
+                RadioItem(
+                    id = ApksExtractor.ExtractorOption.APKS.name,
+                    text = apksText,
+                    data = ApksExtractor.ExtractorOption.APKS,
+                    isSelected = true
+                ),
+                RadioItem(
+                    id = ApksExtractor.ExtractorOption.UNIVERSAL_APK.name,
+                    data = ApksExtractor.ExtractorOption.UNIVERSAL_APK,
+                    text = universalApkText
+                )
             )
-        )
-        extractorViewModel.sendIntent(ExtractorIntent.UpdateExtractOptions(extractorOptionsList))
-        extractorViewModel.sendIntent(ExtractorIntent.UpdateSelectedExtractOption(extractorOptionsList[0]))
+            extractorViewModel.sendIntent(ExtractorIntent.UpdateExtractOptions(extractorOptionsList))
+            extractorViewModel.sendIntent(ExtractorIntent.UpdateSelectedExtractOption(extractorOptionsList[0]))
+        }
         extractorViewModel.sendIntent(ExtractorIntent.GetSettingsData)
         extractorViewModel.sendIntent(ExtractorIntent.GetKeystoreData)
+        extractorViewModel.sendIntent(ExtractorIntent.GetExtractionHistory)
+        if (shared.platform.isDesktop) {
+            debugKeystoreInfo = withContext(Dispatchers.IO) {
+                findDebugKeystore()
+            }
+        }
     }
 
     val onFormDataChange: (ExtractorFormData) -> Unit = { newFormData ->
+        if (newFormData.aabPath != extractorFormData.aabPath) {
+            extractorViewModel.sendIntent(ExtractorIntent.UpdateAabPath(newFormData.aabPath))
+        }
+        if (newFormData.keystore != extractorFormData.keystore) {
+            extractorViewModel.sendIntent(ExtractorIntent.UpdateKeystore(newFormData.keystore))
+        }
+        if (newFormData.useDebugKeystore != extractorFormData.useDebugKeystore) {
+            extractorViewModel.sendIntent(ExtractorIntent.UpdateUseDebugKeystore(newFormData.useDebugKeystore))
+        }
         extractorFormData = newFormData
     }
 
@@ -198,7 +256,10 @@ fun ExtractorScreen(
     }
 
     LaunchedEffect(extractorUiState.errorMsg.id) {
-        showErrorDialog.value = extractorUiState.errorMsg.type != ErrorType.NONE
+        if (extractorUiState.errorMsg.id != lastHandledErrorId) {
+            lastHandledErrorId = extractorUiState.errorMsg.id
+            showErrorDialog.value = extractorUiState.errorMsg.type != ErrorType.NONE
+        }
     }
 
     LaunchedEffect(extractorUiState.showKeystoreRemoveDialog) {
@@ -210,28 +271,31 @@ fun ExtractorScreen(
     val successMsg = getSuccessMessage(
         successType = extractorUiState.successMsg.type,
         extractedPath = extractorUiState.extractedApksPath,
-        isApks = extractorUiState.selectedExtractOption?.data == ApksExtractor.ExtractorOption.APKS
+        isApks = extractorUiState.lastInstalledIsApks
     )
 
     LaunchedEffect(extractorUiState.successMsg.id) {
-        if (successMsg.isNotEmpty()) {
-            if (extractorUiState.successMsg.type == SuccessMsgType.EXTRACT_AAB) {
-                val result = snackbarHostState
-                    .showSnackbar(
-                        message = successMsg,
-                        actionLabel = installText,
-                        duration = SnackbarDuration.Indefinite
-                    )
-                when (result) {
-                    SnackbarResult.ActionPerformed -> onInstallClick()
-                    SnackbarResult.Dismissed -> { }
+        if (extractorUiState.successMsg.id != lastHandledSuccessId) {
+            lastHandledSuccessId = extractorUiState.successMsg.id
+            if (successMsg.isNotEmpty()) {
+                if (extractorUiState.successMsg.type == SuccessMsgType.EXTRACT_AAB) {
+                    val result = snackbarHostState
+                        .showSnackbar(
+                            message = successMsg,
+                            actionLabel = installText,
+                            duration = SnackbarDuration.Indefinite
+                        )
+                    when (result) {
+                        SnackbarResult.ActionPerformed -> onInstallClick()
+                        SnackbarResult.Dismissed -> { }
+                    }
+                } else {
+                    snackbarHostState
+                        .showSnackbar(
+                            message = successMsg,
+                            duration = SnackbarDuration.Long
+                        )
                 }
-            } else {
-                snackbarHostState
-                    .showSnackbar(
-                        message = successMsg,
-                        duration = SnackbarDuration.Long
-                    )
             }
         }
     }
@@ -240,6 +304,17 @@ fun ExtractorScreen(
         extractorFormData = extractorFormData.copy(
             settingsData = extractorUiState.settingsData
         )
+        if (shared.platform.isDesktop) {
+            settingsValidation = extractorUiState.settingsData?.let { settings ->
+                withContext(Dispatchers.IO) {
+                    validateSettingsPaths(
+                        adbPath = settings.adbPath,
+                        buildToolsPath = settings.buildToolsPath,
+                        outputPath = settings.outputPath
+                    )
+                }
+            }
+        }
     }
 
     LaunchedEffect(extractorUiState.selectedExtractOption) {
@@ -268,7 +343,10 @@ fun ExtractorScreen(
     ErrorDialog(
         showDialog = showErrorDialog,
         title = getErrorTitle(extractorUiState.errorMsg.type),
-        msg = getErrorMessage(extractorUiState.errorMsg.type)
+        msg = getErrorMessage(extractorUiState.errorMsg.type),
+        detail = extractorUiState.errorMsg.detail,
+        showDetailsLabel = stringResource(Res.string.show_details),
+        hideDetailsLabel = stringResource(Res.string.hide_details)
     )
 
     val extractorFormDataCallback = ExtractorFormDataCallback(
@@ -301,20 +379,25 @@ fun ExtractorScreen(
         )
     }
 
+    val needsSettingsConfig = shared.platform.isDesktop && settingsValidation?.isAllValid == false
+    val scrollState = rememberScrollState()
+
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState),
             contentAlignment = Alignment.TopStart
         ) {
             ExtractorContent(
                 modifier = Modifier
-                    .widthIn(max = 1040.dp)
+                    .widthIn(max = 1080.dp)
                     .fillMaxWidth()
                     .padding(
-                        horizontal = if (shared.platform.isDesktop) 32.dp else 16.dp,
-                        vertical = if (shared.platform.isDesktop) 24.dp else 16.dp
+                        start = if (shared.platform.isDesktop) 32.dp else 16.dp,
+                        end = if (shared.platform.isDesktop) 32.dp else 16.dp,
+                        top = if (shared.platform.isDesktop) 24.dp else 16.dp,
+                        bottom = if (shared.platform.isDesktop) 24.dp else 16.dp
                     ),
                 keystoreList = extractorUiState.keystoreList,
                 extractorFormData = extractorFormData,
@@ -322,9 +405,27 @@ fun ExtractorScreen(
                 onFormDataChange = onFormDataChange,
                 isLoading = extractorUiState.loading,
                 extractedPath = extractorUiState.extractedApksPath,
+                needsSettingsConfig = needsSettingsConfig,
+                debugKeystoreInfo = debugKeystoreInfo,
+                adbDevices = extractorUiState.adbDevices,
+                selectedDeviceId = extractorUiState.selectedDeviceId,
+                isRefreshingDevices = extractorUiState.isRefreshingDevices,
                 selectedExtractOption = extractorFormData.selectedExtractOption,
                 onOpenSettingsClick = onNavigateToSettings,
                 onInstallClick = onInstallClick,
+                onSelectAdbDevice = { deviceId ->
+                    extractorViewModel.sendIntent(ExtractorIntent.SelectAdbDevice(deviceId))
+                },
+                onRefreshAdbDevices = {
+                    extractorViewModel.sendIntent(ExtractorIntent.RefreshAdbDevices)
+                },
+                onOpenFolderClick = {
+                    openDirectoryInFileManager(extractorUiState.extractedApksPath)
+                },
+                onDismissExtractedClick = {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    extractorViewModel.sendIntent(ExtractorIntent.ClearExtractedResult)
+                },
                 onExtractApksButtonClick = {
                     extractorViewModel.sendIntent(
                         ExtractorIntent.ExtractAab(
@@ -332,26 +433,36 @@ fun ExtractorScreen(
                         )
                     )
 
-                    extractorFormData.keystore.let { keystore ->
-                        if (keystore.name.isNotEmpty()) {
-                            val existingKeystore = extractorUiState.keystoreList.find { it.name == keystore.name }
+                    if (!extractorFormData.useDebugKeystore) {
+                        extractorFormData.keystore.let { keystore ->
+                            if (keystore.name.isNotEmpty()) {
+                                val existingKeystore = extractorUiState.keystoreList.find { it.name == keystore.name }
 
-                            val keystoreToSave = if (existingKeystore != null && keystore.id == null) {
-                                keystore.copy(id = existingKeystore.id)
-                            } else {
-                                keystore
-                            }
+                                val keystoreToSave = if (existingKeystore != null && keystore.id == null) {
+                                    keystore.copy(id = existingKeystore.id)
+                                } else {
+                                    keystore
+                                }
 
-                            extractorViewModel.sendIntent(
-                                ExtractorIntent.SaveKeystore(
-                                    keystore = keystoreToSave
+                                extractorViewModel.sendIntent(
+                                    ExtractorIntent.SaveKeystore(
+                                        keystore = keystoreToSave
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 }
             )
         }
+
+        PlatformVerticalScrollbar(
+            scrollState = scrollState,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .padding(vertical = 6.dp, horizontal = 4.dp)
+        )
 
         AnimatedVisibility(
             visible = extractorUiState.loading,
@@ -397,31 +508,73 @@ fun ExtractorContent(
     selectedExtractOption: RadioItem,
     isLoading: Boolean,
     extractedPath: String = "",
+    needsSettingsConfig: Boolean = false,
+    debugKeystoreInfo: DebugKeystoreInfo = DebugKeystoreInfo(),
+    adbDevices: List<AdbDevice> = emptyList(),
+    selectedDeviceId: String? = null,
+    isRefreshingDevices: Boolean = false,
     onFormDataChange: (ExtractorFormData) -> Unit,
     onOpenSettingsClick: () -> Unit = {},
     onInstallClick: () -> Unit = {},
+    onSelectAdbDevice: (String) -> Unit = {},
+    onRefreshAdbDevices: () -> Unit = {},
+    onOpenFolderClick: () -> Unit = {},
+    onDismissExtractedClick: () -> Unit = {},
     onExtractApksButtonClick: () -> Unit
 ) {
-    val needsSettingsConfig = shared.platform.isDesktop && extractorFormData.settingsData?.let {
-        it.adbPath.isEmpty() || it.outputPath.isEmpty() || it.buildToolsPath.isEmpty()
-    } == true
+    val keystore = extractorFormData.keystore
+    val validationHint = when {
+        needsSettingsConfig -> stringResource(Res.string.hint_configure_settings)
+        extractorFormData.aabPath.isBlank() -> stringResource(Res.string.hint_select_aab)
+        shared.platform.isDesktop && extractorFormData.useDebugKeystore && !debugKeystoreInfo.exists ->
+            stringResource(Res.string.hint_debug_keystore_missing)
+        shared.platform.isDesktop && !extractorFormData.useDebugKeystore && (
+            keystore.path.isBlank() ||
+                keystore.keyAlias.isBlank() ||
+                keystore.password.isBlank() ||
+                keystore.keyPassword.isBlank()
+            ) -> stringResource(Res.string.hint_complete_keystore)
+        else -> null
+    }
+    val canExtract = validationHint == null && !isLoading
 
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         if (shared.platform.isDesktop) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(Res.string.extractor_label),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = stringResource(Res.string.extractor_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = stringResource(Res.string.extractor_label),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(Res.string.extractor_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (!needsSettingsConfig) {
+                    Spacer(modifier = Modifier.width(16.dp))
+                    AdbDeviceSelector(
+                        devices = adbDevices,
+                        selectedDeviceId = selectedDeviceId,
+                        isRefreshing = isRefreshingDevices,
+                        enabled = !isLoading,
+                        onSelectDevice = onSelectAdbDevice,
+                        onRefreshDevices = onRefreshAdbDevices
+                    )
+                }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
@@ -466,19 +619,54 @@ fun ExtractorContent(
                 msg = extractedPath,
                 cardType = CardType.SUCCESS,
                 action = {
-                    FilledTonalButton(
-                        onClick = onInstallClick,
-                        enabled = !isLoading,
-                        shapes = ButtonDefaults.shapes(),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.InstallMobile,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(Res.string.install))
+                        if (shared.platform.isDesktop) {
+                            OutlinedButton(
+                                onClick = onOpenFolderClick,
+                                shapes = ButtonDefaults.shapes(),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FolderOpen,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(Res.string.open_folder),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+
+                        FilledTonalButton(
+                            onClick = onInstallClick,
+                            enabled = !isLoading,
+                            shapes = ButtonDefaults.shapes(),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.InstallMobile,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(Res.string.install))
+                        }
+
+                        IconButton(
+                            onClick = onDismissExtractedClick,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(Res.string.dismiss),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             )
@@ -494,7 +682,7 @@ fun ExtractorContent(
                     verticalAlignment = Alignment.Top
                 ) {
                     OutputForm(
-                        modifier = Modifier.weight(0.95f),
+                        modifier = Modifier.weight(0.86f),
                         extractorFormData = extractorFormData,
                         onFormDataChange = onFormDataChange,
                         isLoading = isLoading,
@@ -503,9 +691,10 @@ fun ExtractorContent(
                     )
 
                     KeystoreSignForm(
-                        modifier = Modifier.weight(1.05f),
+                        modifier = Modifier.weight(1.14f),
                         keystoreList = keystoreList,
                         extractorFormData = extractorFormData,
+                        debugKeystoreInfo = debugKeystoreInfo,
                         onFormDataChange = onFormDataChange,
                         isLoading = isLoading,
                         onItemChanged = extractorFormDataCallback.onKeystoreSpinnerItemChanged,
@@ -530,6 +719,7 @@ fun ExtractorContent(
                         modifier = Modifier.fillMaxWidth(),
                         keystoreList = keystoreList,
                         extractorFormData = extractorFormData,
+                        debugKeystoreInfo = debugKeystoreInfo,
                         onFormDataChange = onFormDataChange,
                         isLoading = isLoading,
                         onItemChanged = extractorFormDataCallback.onKeystoreSpinnerItemChanged,
@@ -541,32 +731,37 @@ fun ExtractorContent(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (extractedPath.isNotEmpty()) {
-                FilledTonalButton(
-                    modifier = Modifier.height(44.dp),
-                    onClick = onInstallClick,
-                    enabled = !isLoading,
-                    shapes = ButtonDefaults.shapes(),
-                    contentPadding = PaddingValues(horizontal = 20.dp)
+            if (validationHint != null) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.InstallMobile,
+                        imageVector = Icons.Rounded.Info,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(Res.string.install))
+                    Text(
+                        text = validationHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
             }
 
             Button(
                 modifier = Modifier.height(44.dp),
                 onClick = onExtractApksButtonClick,
-                enabled = !isLoading,
+                enabled = canExtract,
                 shapes = ButtonDefaults.shapes(),
                 contentPadding = PaddingValues(horizontal = 28.dp)
             ) {
@@ -590,6 +785,7 @@ fun KeystoreSignForm(
     modifier: Modifier = Modifier,
     keystoreList: List<Keystore>,
     extractorFormData: ExtractorFormData,
+    debugKeystoreInfo: DebugKeystoreInfo = DebugKeystoreInfo(),
     onFormDataChange: (ExtractorFormData) -> Unit,
     onItemChanged: (keystore: Keystore) -> Unit,
     onKeystoreRemoveIconClick: () -> Unit,
@@ -598,6 +794,7 @@ fun KeystoreSignForm(
     val inputModifier = Modifier.fillMaxWidth()
     var passwordVisible by remember { mutableStateOf(false) }
     var keyPasswordVisible by remember { mutableStateOf(false) }
+    val semantic = LocalSemanticColors.current
 
     val spinnerItems = keystoreList.map {
         SpinnerItem(
@@ -611,7 +808,7 @@ fun KeystoreSignForm(
         title = stringResource(Res.string.keystore_sign),
         subtitle = stringResource(Res.string.keystore_subtitle),
         leadingIcon = Icons.Rounded.Key,
-        actionIcon = if (extractorFormData.keystore.id == null) {
+        actionIcon = if (extractorFormData.useDebugKeystore || extractorFormData.keystore.id == null) {
             null
         } else {
             Icons.Rounded.Delete
@@ -621,151 +818,272 @@ fun KeystoreSignForm(
         onActionClick = onKeystoreRemoveIconClick
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SpinnerTextInput(
-                modifier = inputModifier,
-                title = stringResource(Res.string.name),
-                initialText = extractorFormData.keystore.name,
-                placeholder = stringResource(Res.string.select_name_to_save_keystore),
-                items = spinnerItems,
-                isEnabled = !isLoading,
-                onItemChanged = { spinnerItem: SpinnerItem ->
-                    var keystore: Keystore? = (spinnerItem.data as Keystore?)
-
-                    keystore = keystore?.copy(
-                        name = spinnerItem.name
-                    ) ?: run {
-                        val existingKeystore = keystoreList.find { it.name == spinnerItem.name }
-
-                        if (existingKeystore != null) {
-                            existingKeystore.copy()
+            if (shared.platform.isDesktop) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !isLoading) {
+                            onFormDataChange(
+                                extractorFormData.copy(
+                                    useDebugKeystore = !extractorFormData.useDebugKeystore
+                                )
+                            )
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (extractorFormData.useDebugKeystore) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
                         } else {
-                            Keystore(
-                                name = spinnerItem.name,
-                                path = extractorFormData.keystore.path,
-                                password = extractorFormData.keystore.password,
-                                keyAlias = extractorFormData.keystore.keyAlias,
-                                keyPassword = extractorFormData.keystore.keyPassword
+                            MaterialTheme.colorScheme.outlineVariant
+                        }
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.use_debug_keystore),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(Res.string.debug_keystore_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Switch(
+                            checked = extractorFormData.useDebugKeystore,
+                            onCheckedChange = { checked ->
+                                onFormDataChange(
+                                    extractorFormData.copy(useDebugKeystore = checked)
+                                )
+                            },
+                            enabled = !isLoading
+                        )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = extractorFormData.useDebugKeystore,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    val found = debugKeystoreInfo.exists
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (found) semantic.successContainer else semantic.errorContainer,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = (if (found) semantic.successAccent else semantic.errorAccent).copy(alpha = 0.35f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (found) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                                contentDescription = null,
+                                tint = if (found) semantic.successAccent else semantic.errorAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (found) {
+                                    stringResource(Res.string.debug_keystore_ready, debugKeystoreInfo.path)
+                                } else {
+                                    stringResource(Res.string.debug_keystore_missing, debugKeystoreInfo.path)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (found) semantic.onSuccessContainer else semantic.onErrorContainer,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
-
-                    onItemChanged(keystore)
                 }
-            )
+            }
 
-            FilePickerTextField(
-                modifier = inputModifier,
-                initialText = extractorFormData.keystore.path,
-                enabled = !isLoading,
-                onFileResult = {
-                    onFormDataChange(
-                        extractorFormData.copy(
-                            keystore = extractorFormData.keystore.copy(
-                                path = it.path
-                            )
-                        )
-                    )
-                },
-                label = stringResource(Res.string.keystore_path),
-                fileType = keystoreInputType,
-                pickerTitle = stringResource(Res.string.keystore),
-                enableDragAndDrop = shared.platform.isDesktop,
-                useDropZoneStyle = false,
-                acceptedExtensions = listOf("keystore", "jks"),
-                dropHint = stringResource(Res.string.drop_keystore_hint),
-                dropActiveText = stringResource(Res.string.drop_file_active),
-                onFilePathDropped = { droppedPath ->
-                    onFormDataChange(
-                        extractorFormData.copy(
-                            keystore = extractorFormData.keystore.copy(
-                                path = droppedPath
-                            )
-                        )
-                    )
-                }
-            )
-
-            OutlinedTextField(
-                modifier = inputModifier,
-                value = extractorFormData.keystore.keyAlias,
-                enabled = !isLoading,
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                onValueChange = {
-                    onFormDataChange(
-                        extractorFormData.copy(
-                            keystore = extractorFormData.keystore.copy(
-                                keyAlias = it
-                            )
-                        )
-                    )
-                },
-                label = {
-                    Text(stringResource(Res.string.alias))
-                }
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            AnimatedVisibility(
+                visible = !extractorFormData.useDebugKeystore,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
             ) {
-                OutlinedTextField(
-                    modifier = Modifier.weight(1f),
-                    value = extractorFormData.keystore.password,
-                    enabled = !isLoading,
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    onValueChange = {
-                        onFormDataChange(
-                            extractorFormData.copy(
-                                keystore = extractorFormData.keystore.copy(
-                                    password = it
-                                )
-                            )
-                        )
-                    },
-                    label = {
-                        Text(stringResource(Res.string.keystore_password))
-                    },
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(
-                                imageVector = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                contentDescription = if (passwordVisible) stringResource(Res.string.hide_password) else stringResource(Res.string.show_password)
-                            )
-                        }
-                    }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SpinnerTextInput(
+                        modifier = inputModifier,
+                        title = stringResource(Res.string.name),
+                        initialText = extractorFormData.keystore.name,
+                        placeholder = stringResource(Res.string.select_name_to_save_keystore),
+                        items = spinnerItems,
+                        isEnabled = !isLoading,
+                        onItemChanged = { spinnerItem: SpinnerItem ->
+                            var keystore: Keystore? = (spinnerItem.data as Keystore?)
 
-                OutlinedTextField(
-                    modifier = Modifier.weight(1f),
-                    value = extractorFormData.keystore.keyPassword,
-                    enabled = !isLoading,
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    onValueChange = {
-                        onFormDataChange(
-                            extractorFormData.copy(
-                                keystore = extractorFormData.keystore.copy(
-                                    keyPassword = it
+                            keystore = keystore?.copy(
+                                name = spinnerItem.name
+                            ) ?: run {
+                                val existingKeystore = keystoreList.find { it.name == spinnerItem.name }
+
+                                if (existingKeystore != null) {
+                                    existingKeystore.copy()
+                                } else {
+                                    Keystore(
+                                        name = spinnerItem.name,
+                                        path = extractorFormData.keystore.path,
+                                        password = extractorFormData.keystore.password,
+                                        keyAlias = extractorFormData.keystore.keyAlias,
+                                        keyPassword = extractorFormData.keystore.keyPassword
+                                    )
+                                }
+                            }
+
+                            onItemChanged(keystore)
+                        }
+                    )
+
+                    FilePickerTextField(
+                        modifier = inputModifier,
+                        initialText = extractorFormData.keystore.path,
+                        enabled = !isLoading,
+                        onFileResult = {
+                            onFormDataChange(
+                                extractorFormData.copy(
+                                    keystore = extractorFormData.keystore.copy(
+                                        path = it.path
+                                    )
                                 )
                             )
-                        )
-                    },
-                    label = {
-                        Text(stringResource(Res.string.key_password))
-                    },
-                    visualTransformation = if (keyPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { keyPasswordVisible = !keyPasswordVisible }) {
-                            Icon(
-                                imageVector = if (keyPasswordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                contentDescription = if (keyPasswordVisible) stringResource(Res.string.hide_password) else stringResource(Res.string.show_password)
+                        },
+                        label = stringResource(Res.string.keystore_path),
+                        fileType = keystoreInputType,
+                        pickerTitle = stringResource(Res.string.keystore),
+                        enableDragAndDrop = shared.platform.isDesktop,
+                        useDropZoneStyle = false,
+                        acceptedExtensions = listOf("keystore", "jks"),
+                        dropHint = stringResource(Res.string.drop_keystore_hint),
+                        dropActiveText = stringResource(Res.string.drop_file_active),
+                        onFilePathDropped = { droppedPath ->
+                            onFormDataChange(
+                                extractorFormData.copy(
+                                    keystore = extractorFormData.keystore.copy(
+                                        path = droppedPath
+                                    )
+                                )
                             )
                         }
+                    )
+
+                    OutlinedTextField(
+                        modifier = inputModifier,
+                        value = extractorFormData.keystore.keyAlias,
+                        enabled = !isLoading,
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        onValueChange = {
+                            onFormDataChange(
+                                extractorFormData.copy(
+                                    keystore = extractorFormData.keystore.copy(
+                                        keyAlias = it
+                                    )
+                                )
+                            )
+                        },
+                        label = {
+                            Text(stringResource(Res.string.alias))
+                        }
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedTextField(
+                            modifier = Modifier.weight(1f),
+                            value = extractorFormData.keystore.password,
+                            enabled = !isLoading,
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            onValueChange = {
+                                onFormDataChange(
+                                    extractorFormData.copy(
+                                        keystore = extractorFormData.keystore.copy(
+                                            password = it
+                                        )
+                                    )
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(Res.string.keystore_password),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                    Icon(
+                                        imageVector = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                        contentDescription = if (passwordVisible) stringResource(Res.string.hide_password) else stringResource(Res.string.show_password)
+                                    )
+                                }
+                            }
+                        )
+
+                        OutlinedTextField(
+                            modifier = Modifier.weight(1f),
+                            value = extractorFormData.keystore.keyPassword,
+                            enabled = !isLoading,
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            onValueChange = {
+                                onFormDataChange(
+                                    extractorFormData.copy(
+                                        keystore = extractorFormData.keystore.copy(
+                                            keyPassword = it
+                                        )
+                                    )
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(Res.string.key_password),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            visualTransformation = if (keyPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { keyPasswordVisible = !keyPasswordVisible }) {
+                                    Icon(
+                                        imageVector = if (keyPasswordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                        contentDescription = if (keyPasswordVisible) stringResource(Res.string.hide_password) else stringResource(Res.string.show_password)
+                                    )
+                                }
+                            }
+                        )
                     }
-                )
+                }
             }
         }
     }
@@ -803,7 +1121,11 @@ fun OutputForm(
                 dropActiveText = stringResource(Res.string.drop_file_active),
                 onFilePathDropped = { droppedPath ->
                     onFormDataChange(extractorFormData.copy(aabPath = droppedPath))
-                }
+                },
+                onClear = {
+                    onFormDataChange(extractorFormData.copy(aabPath = ""))
+                },
+                clearContentDescription = stringResource(Res.string.clear_file)
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -906,12 +1228,57 @@ fun getSuccessMessage(successType: SuccessMsgType, extractedPath: String, isApks
 
 @Composable
 @Preview
+private fun ExtractorContentPreview() {
+    val options = listOf(
+        RadioItem(text = "APKS", isSelected = true),
+        RadioItem(text = "Universal APK")
+    )
+    AabToApkTheme {
+        ExtractorContent(
+            extractorFormData = ExtractorFormData(
+                selectedExtractOption = options.first(),
+                extractOptions = options
+            ),
+            keystoreList = emptyList(),
+            extractorFormDataCallback = ExtractorFormDataCallback({}, {}, {}),
+            selectedExtractOption = options.first(),
+            isLoading = false,
+            onFormDataChange = {},
+            onExtractApksButtonClick = {}
+        )
+    }
+}
+
+@Composable
+@Preview
 private fun KeystoreSignFormPreview() {
     AabToApkTheme {
         KeystoreSignForm(
             keystoreList = emptyList(),
             onFormDataChange = {},
             extractorFormData = ExtractorFormData(selectedExtractOption = RadioItem(text = "APKS")),
+            isLoading = false,
+            onItemChanged = {},
+            onKeystoreRemoveIconClick = {}
+        )
+    }
+}
+
+@Composable
+@Preview
+private fun KeystoreSignFormDebugPreview() {
+    AabToApkTheme {
+        KeystoreSignForm(
+            keystoreList = emptyList(),
+            onFormDataChange = {},
+            extractorFormData = ExtractorFormData(
+                useDebugKeystore = true,
+                selectedExtractOption = RadioItem(text = "APKS")
+            ),
+            debugKeystoreInfo = DebugKeystoreInfo(
+                path = "/home/user/.android/debug.keystore",
+                exists = true
+            ),
             isLoading = false,
             onItemChanged = {},
             onKeystoreRemoveIconClick = {}
@@ -932,6 +1299,18 @@ private fun OutputFormPreview() {
             isLoading = false,
             selectedExtractOption = RadioItem(text = "APKS"),
             onItemSelected = {}
+        )
+    }
+}
+
+@Composable
+@Preview
+private fun KeystoreRemovalDialogPreview() {
+    AabToApkTheme {
+        KeystoreRemovalDialog(
+            keystoreName = "Production",
+            onPositiveButtonClick = {},
+            onDismiss = {}
         )
     }
 }

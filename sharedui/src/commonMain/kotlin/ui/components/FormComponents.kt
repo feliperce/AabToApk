@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -22,7 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import ui.theme.AabToApkTheme
 
 @Composable
 fun FormCard(
@@ -105,6 +109,24 @@ fun FormCard(
 
             Spacer(modifier = Modifier.height(16.dp))
             formCardContent()
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun FormCardPreview() {
+    AabToApkTheme {
+        FormCard(
+            title = "Android SDK Tools",
+            subtitle = "Paths used to build and install APK/APKS packages",
+            leadingIcon = Icons.Rounded.Build
+        ) {
+            Text(
+                text = "Card content",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

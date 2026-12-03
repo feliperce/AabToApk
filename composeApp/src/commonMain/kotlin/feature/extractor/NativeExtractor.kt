@@ -1,8 +1,9 @@
 package feature.extractor
 
 import feature.extractor.model.ExtractorFormData
-import shared.settings.SettingsData
+import io.github.feliperce.aabtoapk.utils.extractor.AdbDevice
 import io.github.feliperce.aabtoapk.utils.extractor.ErrorMsg
+import shared.settings.SettingsData
 
 interface NativeExtractor {
     suspend fun extractAab(
@@ -14,6 +15,7 @@ interface NativeExtractor {
     suspend fun installApks(
         apksPath: String,
         settingsData: SettingsData,
+        deviceId: String? = null,
         onSuccess: () -> Unit,
         onFailure: (ErrorMsg) -> Unit
     )
@@ -21,7 +23,12 @@ interface NativeExtractor {
     suspend fun installApk(
         apkPath: String,
         settingsData: SettingsData,
+        deviceId: String? = null,
         onSuccess: () -> Unit,
         onFailure: (ErrorMsg) -> Unit
     )
+
+    suspend fun listAdbDevices(
+        settingsData: SettingsData
+    ): List<AdbDevice> = emptyList()
 }

@@ -12,8 +12,21 @@ enum class ErrorType {
 
 data class ErrorMsg(
     val type: ErrorType = ErrorType.NONE,
+    val detail: String? = null,
     val id: String = UUID.randomUUID().toString()
 )
+
+internal fun Throwable.toErrorDetail(): String {
+    val root = generateSequence(this) { it.cause }.last()
+    val primary = message?.trim().orEmpty()
+    val rootMsg = root.message?.trim().orEmpty()
+    return when {
+        rootMsg.isNotEmpty() && rootMsg != primary && primary.isNotEmpty() -> "$primary\n$rootMsg"
+        primary.isNotEmpty() -> primary
+        rootMsg.isNotEmpty() -> rootMsg
+        else -> this::class.simpleName ?: toString()
+    }
+}
 
 enum class SuccessMsgType {
     NONE,

@@ -23,6 +23,11 @@ actual class PlatformModule {
             db.extractorDao()
         }
 
+        single {
+            val db = get<ExtractorDatabase>()
+            db.extractionHistoryDao()
+        }
+
         single<NativeExtractor> { DesktopNativeExtractor() }
 
         viewModelOf(::ExtractorViewModel)

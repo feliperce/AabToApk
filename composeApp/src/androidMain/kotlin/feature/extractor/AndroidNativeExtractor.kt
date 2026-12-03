@@ -113,15 +113,17 @@ class AndroidNativeExtractor(
     override suspend fun installApks(
         apksPath: String,
         settingsData: SettingsData,
+        deviceId: String?,
         onSuccess: () -> Unit,
         onFailure: (ErrorMsg) -> Unit
     ) {
-        installApk(apksPath, settingsData, onSuccess, onFailure)
+        installApk(apksPath, settingsData, deviceId, onSuccess, onFailure)
     }
 
     override suspend fun installApk(
         apkPath: String,
         settingsData: SettingsData,
+        deviceId: String?,
         onSuccess: () -> Unit,
         onFailure: (ErrorMsg) -> Unit
     ) {

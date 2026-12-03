@@ -1,23 +1,30 @@
 package feature.extractor.state
 
+import feature.extractor.model.ExtractionHistoryItem
 import feature.extractor.model.Keystore
-import feature.extractor.model.ExtractorFormData
-import shared.settings.SettingsData
+import io.github.feliperce.aabtoapk.utils.extractor.AdbDevice
 import io.github.feliperce.aabtoapk.utils.extractor.ErrorMsg
 import io.github.feliperce.aabtoapk.utils.extractor.SuccessMsg
+import shared.settings.SettingsData
 import ui.components.RadioItem
 
-data class ExtractorUiState (
+data class ExtractorUiState(
     val loading: Boolean = false,
     val errorMsg: ErrorMsg = ErrorMsg(),
     val successMsg: SuccessMsg = SuccessMsg(),
     val extractedApksPath: String = "",
+    val lastInstalledIsApks: Boolean = true,
     val settingsData: SettingsData? = null,
     val keystoreList: List<Keystore> = listOf(),
+    val extractionHistory: List<ExtractionHistoryItem> = emptyList(),
+    val adbDevices: List<AdbDevice> = emptyList(),
+    val selectedDeviceId: String? = null,
+    val isRefreshingDevices: Boolean = false,
     val showKeystoreRemoveDialog: Boolean = false,
     val showErrorDialog: Boolean = false,
     val aabPath: String = "",
     val keystore: Keystore = Keystore(),
+    val useDebugKeystore: Boolean = false,
     val extractOptions: List<RadioItem> = listOf(),
     val selectedExtractOption: RadioItem? = null
 )

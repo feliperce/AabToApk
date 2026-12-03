@@ -1,10 +1,12 @@
 package feature.extractor.domain
 
-import feature.extractor.model.Keystore
+import feature.extractor.NativeExtractor
+import feature.extractor.model.ExtractionHistoryItem
 import feature.extractor.model.ExtractorFormData
+import feature.extractor.model.Keystore
 import feature.extractor.repository.ExtractorRepository
 import feature.settings.repository.SettingsRepository
-import feature.extractor.NativeExtractor
+import io.github.feliperce.aabtoapk.utils.extractor.AdbDevice
 import io.github.feliperce.aabtoapk.utils.extractor.ErrorMsg
 import kotlinx.coroutines.flow.Flow
 import shared.settings.SettingsData
@@ -30,6 +32,22 @@ class ExtractorUseCase(
         return settingsRepository.getSettings()
     }
 
+    suspend fun addExtractionHistory(item: ExtractionHistoryItem) {
+        extractorRepository.addExtractionHistory(item)
+    }
+
+    fun getExtractionHistory(): Flow<List<ExtractionHistoryItem>> {
+        return extractorRepository.getExtractionHistory()
+    }
+
+    suspend fun deleteExtractionHistoryItem(id: Long) {
+        extractorRepository.deleteExtractionHistoryItem(id)
+    }
+
+    suspend fun clearExtractionHistory() {
+        extractorRepository.clearExtractionHistory()
+    }
+
     suspend fun extractAab(
         formData: ExtractorFormData,
         onSuccess: (String) -> Unit,
@@ -41,18 +59,24 @@ class ExtractorUseCase(
     suspend fun installApks(
         apksPath: String,
         settingsData: SettingsData,
+        deviceId: String? = null,
         onSuccess: () -> Unit,
         onFailure: (ErrorMsg) -> Unit
     ) {
-        nativeExtractor.installApks(apksPath, settingsData, onSuccess, onFailure)
+        nativeExtractor.installApks(apksPath, settingsData, deviceId, onSuccess, onFailure)
     }
 
     suspend fun installApk(
         apkPath: String,
         settingsData: SettingsData,
+        deviceId: String? = null,
         onSuccess: () -> Unit,
         onFailure: (ErrorMsg) -> Unit
     ) {
-        nativeExtractor.installApk(apkPath, settingsData, onSuccess, onFailure)
+        nativeExtractor.installApk(apkPath, settingsData, deviceId, onSuccess, onFailure)
+    }
+
+    suspend fun listAdbDevices(settingsData: SettingsData): List<AdbDevice> {
+        return nativeExtractor.listAdbDevices(settingsData)
     }
 }

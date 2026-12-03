@@ -40,7 +40,8 @@ class ApksExtractor(
             }.onFailure { failure ->
                 onFailure(
                     ErrorMsg(
-                        type = ErrorType.SIGN_FAILURE
+                        type = ErrorType.SIGN_FAILURE,
+                        detail = failure.toErrorDetail()
                     )
                 )
             }
@@ -56,18 +57,22 @@ class ApksExtractor(
         async {
             if (signingConfig != null) {
                 runCatching {
-                    val newApksFileName = apksFileName.ifEmpty {
+                    val baseFileName = apksFileName.ifEmpty {
                         "extracted"
                     }.substringBeforeLast(".")
-                        .plus(".apks")
 
-                    val formattedApksFileName = apksFileName.substringBeforeLast(".")
+                    val newApksFileName = "$baseFileName.apks"
 
-                    val formattedOutputPath = outputApksPath.dropLastWhile { it == '/' }
-                        .plus("/$newApksFileName")
+                    val outputDir = File(outputApksPath)
+                    if (!outputDir.exists()) {
+                        outputDir.mkdirs()
+                    }
 
-                    val aapt2Path = buildToolsPath.dropLastWhile { it == '/' }
-                        .plus("/aapt2${platformUtils.getPlatformExtension()}")
+                    val formattedOutputPath = File(outputDir, newApksFileName).absolutePath
+                    val aapt2Path = File(
+                        buildToolsPath,
+                        "aapt2${platformUtils.getPlatformExtension()}"
+                    ).absolutePath
 
                     BuildApksCommand.builder()
                         .setBundlePath(Paths.get(aabPath))
@@ -84,25 +89,36 @@ class ApksExtractor(
                     val absolutPath = if (extractorOption == ExtractorOption.UNIVERSAL_APK) {
                         unzipUniversalApks(
                             formattedOutputPath,
-                            formattedApksFileName
+                            baseFileName
                         )
                     } else {
                         formattedOutputPath
                     }
 
-                    onSuccess(absolutPath, newApksFileName)
+                    if (absolutPath.isEmpty()) {
+                        onFailure(
+                            ErrorMsg(
+                                type = ErrorType.AAB_EXTRACT_FAILURE,
+                                detail = "universal.apk entry not found in generated archive"
+                            )
+                        )
+                    } else {
+                        onSuccess(absolutPath, newApksFileName)
+                    }
                 }.onFailure { failure ->
                     failure.printStackTrace()
                     onFailure(
                         ErrorMsg(
-                            type = ErrorType.AAB_EXTRACT_FAILURE
+                            type = ErrorType.AAB_EXTRACT_FAILURE,
+                            detail = failure.toErrorDetail()
                         )
                     )
                 }
             } else {
                 onFailure(
                     ErrorMsg(
-                        type = ErrorType.SIGN_FAILURE
+                        type = ErrorType.SIGN_FAILURE,
+                        detail = "Signing configuration is missing"
                     )
                 )
             }
@@ -114,7 +130,7 @@ class ApksExtractor(
         apksFileName: String
     ): String {
         return withContext(Dispatchers.IO) {
-            val outputFilePath = outputApksPath.trimEnd('/') + "/$apksFileName-(universal).apk"
+            val outputFilePath = File(outputApksPath, "$apksFileName-(universal).apk").absolutePath
             var success = false
             ZipFile(apksPath).use { zipFile ->
                 val universalApkEntry = zipFile.entries().asSequence()

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.DropdownMenu
@@ -211,7 +212,9 @@ fun FilePickerTextField(
     acceptedExtensions: List<String> = emptyList(),
     dropHint: String? = null,
     dropActiveText: String? = null,
-    onFilePathDropped: ((String) -> Unit)? = null
+    onFilePathDropped: ((String) -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
+    clearContentDescription: String? = null
 ) {
     var text by remember { mutableStateOf(initialText) }
     var isDraggingOver by remember { mutableStateOf(false) }
@@ -285,11 +288,11 @@ fun FilePickerTextField(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 120.dp)
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                    .heightIn(min = 120.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
+                    modifier = Modifier.padding(horizontal = 36.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -346,6 +349,27 @@ fun FilePickerTextField(
                         )
                     }
                 }
+
+                if (text.isNotEmpty() && !isDraggingOver && onClear != null) {
+                    IconButton(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .size(32.dp),
+                        enabled = enabled,
+                        onClick = {
+                            text = ""
+                            onClear()
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = clearContentDescription,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
     } else {
@@ -369,6 +393,7 @@ fun DirectoryPickerTextField(
     label: String? = null,
     placeholder: String? = null,
     supportingText: String? = null,
+    isError: Boolean = false,
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
     onDirectoryResult: (fileResult: PlatformFile) -> Unit = {},
@@ -407,6 +432,7 @@ fun DirectoryPickerTextField(
         label = label,
         placeholder = placeholder,
         supportingText = supportingText,
+        isError = isError,
         enabled = enabled,
         leadingIcon = leadingIcon,
         clickAction = clickAction
@@ -420,6 +446,7 @@ private fun PickerOutlineTextField(
     label: String?,
     placeholder: String? = null,
     supportingText: String? = null,
+    isError: Boolean = false,
     enabled: Boolean,
     highlighted: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
@@ -443,6 +470,7 @@ private fun PickerOutlineTextField(
         singleLine = true,
         enabled = enabled,
         readOnly = true,
+        isError = isError,
         shape = RoundedCornerShape(12.dp),
         leadingIcon = leadingIcon,
         supportingText = supportingText?.let { { Text(it) } },
@@ -454,10 +482,10 @@ private fun PickerOutlineTextField(
                 Icon(
                     imageVector = Icons.Rounded.FolderOpen,
                     contentDescription = label,
-                    tint = if (highlighted) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = when {
+                        isError -> MaterialTheme.colorScheme.error
+                        highlighted -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                 )
             }
@@ -528,6 +556,18 @@ private fun FilePickerTextFieldPreview() {
     AabToApkTheme {
         FilePickerTextField(
             onFileResult = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun DirectoryPickerTextFieldPreview() {
+    AabToApkTheme {
+        DirectoryPickerTextField(
+            initialText = "/home/user/Android/Sdk/platform-tools",
+            label = "ADB Dir Path",
+            onDirectoryResult = {}
         )
     }
 }

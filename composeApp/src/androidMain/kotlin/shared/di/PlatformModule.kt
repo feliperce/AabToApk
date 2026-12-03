@@ -26,6 +26,11 @@ actual class PlatformModule {
             db.extractorDao()
         }
 
+        single {
+            val db = get<ExtractorDatabase>()
+            db.extractionHistoryDao()
+        }
+
         single<io.ktor.client.HttpClient> { 
             io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
                 install(io.ktor.client.plugins.contentnegotiation.ContentNegotiation) {
