@@ -225,9 +225,7 @@ private fun DesktopSidebar(
                         Image(
                             painter = painterResource(Res.drawable.ic_aabtoapk),
                             contentDescription = stringResource(Res.string.app_name),
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(RoundedCornerShape(7.dp))
+                            modifier = Modifier.size(28.dp)
                         )
                         Text(
                             text = stringResource(Res.string.app_name),
