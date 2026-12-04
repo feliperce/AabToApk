@@ -8,8 +8,10 @@ import io.github.feliperce.aabtoapk.feature.extractor.mapper.toExtractorResponse
 import io.github.feliperce.aabtoapk.feature.extractor.model.AabFileDto
 import io.github.feliperce.aabtoapk.feature.extractor.model.ExtractorResponseDto
 import io.github.feliperce.aabtoapk.feature.extractor.model.KeystoreDto
-import io.ktor.client.call.*
-import io.ktor.http.*
+import io.ktor.client.call.body
+import io.ktor.client.plugins.ResponseException
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
@@ -21,18 +23,25 @@ class ExtractorRepository(
 
     suspend fun uploadAndExtract(
         keystoreDto: KeystoreDto,
-        aabFileDto: AabFileDto
+        aabFileDto: AabFileDto,
+        onProgress: (bytesSent: Long, totalBytes: Long?) -> Unit = { _, _ -> }
     ) = flow<Resource<ExtractorResponseDto, ErrorResponse>> {
         val response = extractorApi.uploadAndExtract(
             keystoreDto = keystoreDto,
-            aabFileDto = aabFileDto
+            aabFileDto = aabFileDto,
+            onProgress = onProgress
         )
 
         if (response.status == HttpStatusCode.OK) {
-            val extractorResponse = response.body() as ExtractorResponse
+            val extractorResponse = response.body<ExtractorResponse>()
             emit(Resource.Success(data = extractorResponse.toExtractorResponseDto()))
         } else {
-            val errorResponse = response.body() as ErrorResponse
+            val errorResponse = runCatching { response.body<ErrorResponse>() }.getOrElse {
+                ErrorResponse(
+                    code = response.status.value,
+                    message = "HTTP ${response.status.value} ${response.status.description}"
+                )
+            }
             emit(Resource.Error(error = errorResponse))
         }
     }.onStart {
@@ -40,15 +49,21 @@ class ExtractorRepository(
     }.onCompletion {
         emit(Resource.Loading(isLoading = false))
     }.catch { cause ->
-        println(cause.toString())
-        emit(
-            Resource.Error(
-                error = ErrorResponse(
-                    code = 500,
-                    message = cause.message ?: "Unknown error"
+        if (cause is CancellationException) throw cause
+        val error = if (cause is ResponseException) {
+            runCatching { cause.response.body<ErrorResponse>() }.getOrElse {
+                ErrorResponse(
+                    code = cause.response.status.value,
+                    message = "HTTP ${cause.response.status.value} ${cause.response.status.description}"
                 )
+            }
+        } else {
+            ErrorResponse(
+                code = 500,
+                message = cause.message ?: "Unknown error"
             )
-        )
+        }
+        emit(Resource.Error(error = error))
         emit(Resource.Loading(isLoading = false))
     }
 }

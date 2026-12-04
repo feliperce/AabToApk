@@ -17,6 +17,7 @@ enum class DefaultErrorType {
 @OptIn(ExperimentalUuidApi::class)
 data class DefaultErrorMsg(
     val type: DefaultErrorType = DefaultErrorType.NONE,
+    val detail: String? = null,
     val id: String = Uuid.random().toHexString(),
     val code: Int = -1
 )

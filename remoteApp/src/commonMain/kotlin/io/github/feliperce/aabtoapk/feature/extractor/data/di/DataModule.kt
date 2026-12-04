@@ -19,7 +19,7 @@ val dataModule = module {
     single {
         HttpClient(Js) {
             install(Logging) {
-                level = LogLevel.ALL
+                level = LogLevel.HEADERS
             }
             install(ContentNegotiation) {
                 json(Json {
