@@ -34,6 +34,20 @@ object LocalAabToApkConverter {
         yield()
 
         val entries = ZipReader.readEntries(aabBytes)
+        val unsupportedModules = entries.asSequence()
+            .map { it.name }
+            .filter { it.endsWith("/manifest/AndroidManifest.xml") && it.count { char -> char == '/' } == 2 }
+            .map { it.substringBefore('/') }
+            .filter { it != "base" }
+            .distinct()
+            .sorted()
+            .toList()
+        if (unsupportedModules.isNotEmpty()) {
+            throw IllegalArgumentException(
+                "This bundle contains dynamic feature modules (${unsupportedModules.joinToString()}), " +
+                    "which local extraction does not support."
+            )
+        }
         val resourcesPbEntry = entries.firstOrNull { it.name == "base/resources.pb" }
             ?: throw IllegalArgumentException("Invalid AAB: missing base/resources.pb")
         val manifestEntry = entries.firstOrNull { it.name == "base/manifest/AndroidManifest.xml" }

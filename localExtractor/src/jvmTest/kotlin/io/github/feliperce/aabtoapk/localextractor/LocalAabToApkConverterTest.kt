@@ -5,6 +5,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class LocalAabToApkConverterTest {
@@ -207,6 +208,32 @@ class LocalAabToApkConverterTest {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `rejects bundles that contain dynamic feature modules`() = runTest {
+        val content = byteArrayOf(1, 2, 3)
+        val writer = AlignedZipWriter(1024)
+        listOf(
+            "base/manifest/AndroidManifest.xml",
+            "base/resources.pb",
+            "feature_camera/manifest/AndroidManifest.xml"
+        ).forEach { name ->
+            writer.writeEntry(
+                name = name,
+                method = 0,
+                crc32 = Crc32.compute(content),
+                compressedBytes = content,
+                uncompressedSize = content.size
+            )
+        }
+        val archive = writer.finishBuffer()
+
+        val error = assertFailsWith<IllegalArgumentException> {
+            LocalAabToApkConverter.convert(archive.buffer.copyOf(archive.size))
+        }
+
+        assertTrue(error.message.orEmpty().contains("feature_camera"))
     }
 
     private fun findBuildToolsDir(): File? {
