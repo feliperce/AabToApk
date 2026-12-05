@@ -11,6 +11,40 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+val hostOsName = System.getProperty("os.name").orEmpty().lowercase()
+val aapt2Classifier = when {
+    hostOsName.contains("win") -> "windows"
+    hostOsName.contains("mac") -> "osx"
+    else -> "linux"
+}
+val appResourcesOsDir = when (aapt2Classifier) {
+    "windows" -> "windows"
+    "osx" -> "macos"
+    else -> "linux"
+}
+
+val embeddedAapt2: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
+dependencies {
+    embeddedAapt2("com.android.tools.build:aapt2:${libs.versions.aapt2.get()}:$aapt2Classifier")
+}
+
+val appResourcesRoot = layout.buildDirectory.dir("generated/appResources")
+
+val prepareEmbeddedAapt2 = tasks.register<Sync>("prepareEmbeddedAapt2") {
+    from({ embeddedAapt2.map { zipTree(it) } }) {
+        include("aapt2", "aapt2.exe", "NOTICE")
+    }
+    into(appResourcesRoot.map { it.dir(appResourcesOsDir) })
+}
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach {
+    dependsOn(prepareEmbeddedAapt2)
+}
+
 kotlin {
     android {
         namespace = "io.github.feliperce.aabtoapk.composeapp"
@@ -80,6 +114,7 @@ kotlin {
 
         named("desktopMain") {
             dependencies {
+                implementation(projects.localExtractor)
                 implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.kotlinx.coroutines.core.jvm)
                 implementation(libs.kotlinx.coroutines.test)
@@ -107,6 +142,7 @@ compose.desktop {
         }
 
         nativeDistributions {
+            appResourcesRootDir.set(appResourcesRoot)
             modules("jdk.unsupported")
 
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)

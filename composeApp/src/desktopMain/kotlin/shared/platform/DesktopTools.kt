@@ -2,9 +2,14 @@ package shared.platform
 
 import java.awt.Desktop
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
+import utils.getUserDataDirPath
 
 private fun isWindows(): Boolean =
     System.getProperty("os.name").orEmpty().lowercase().contains("win")
@@ -75,23 +80,102 @@ actual fun detectAndroidSdkPaths(): DetectedSdkPaths {
         .flatMap { it.listFiles()?.filter { dir -> dir.isDirectory && File(dir, "aapt2$suffix").isFile }.orEmpty() }
         .maxWithOrNull { first, second -> compareVersionNames(first.name, second.name) }
 
-    val userHome = System.getProperty("user.home").orEmpty()
-    val defaultOutputDir = if (userHome.isNotBlank()) {
-        val downloadsDir = File(userHome, "Downloads")
-        if (downloadsDir.isDirectory) {
-            File(downloadsDir, "AabToApk").absolutePath
-        } else {
-            File(userHome, "AabToApk").absolutePath
-        }
-    } else {
-        ""
-    }
-
     return DetectedSdkPaths(
         adbPath = (adbDirFromSdk ?: adbDirFromPath)?.absolutePath.orEmpty(),
         buildToolsPath = buildToolsDir?.absolutePath.orEmpty(),
-        outputPath = defaultOutputDir
+        outputPath = defaultOutputDirectory()
     )
+}
+
+private const val RESOURCES_DIR_PROPERTY = "compose.application.resources.dir"
+
+private fun defaultOutputDirectory(): String {
+    val userHome = System.getProperty("user.home").orEmpty()
+    if (userHome.isBlank()) return ""
+    val downloadsDir = File(userHome, "Downloads")
+    return if (downloadsDir.isDirectory) {
+        File(downloadsDir, "AabToApk").absolutePath
+    } else {
+        File(userHome, "AabToApk").absolutePath
+    }
+}
+
+fun resolveOutputDirectory(customOutputPath: String): String =
+    customOutputPath.ifBlank { defaultOutputDirectory() }
+
+fun resolveAdbDirectory(customAdbPath: String): String {
+    val suffix = executableSuffix()
+    if (customAdbPath.isNotBlank() && File(customAdbPath, "adb$suffix").isFile) {
+        return customAdbPath
+    }
+    return detectAndroidSdkPaths().adbPath
+}
+
+private fun canRun(executable: File): Boolean {
+    return try {
+        val process = ProcessBuilder(executable.absolutePath, "version")
+            .redirectErrorStream(true)
+            .start()
+        process.outputStream.close()
+        val finished = process.waitFor(10, TimeUnit.SECONDS)
+        if (!finished) {
+            process.destroyForcibly()
+            false
+        } else {
+            process.exitValue() == 0
+        }
+    } catch (_: IOException) {
+        false
+    }
+}
+
+private fun extractEmbeddedAapt2(): File? {
+    val resourcesDir = System.getProperty(RESOURCES_DIR_PROPERTY).orEmpty()
+    if (resourcesDir.isBlank()) return null
+    val source = File(resourcesDir, "aapt2${executableSuffix()}")
+    if (!source.isFile) return null
+
+    val targetDir = File(getUserDataDirPath(), "tools/aapt2-${source.length()}")
+    val target = File(targetDir, source.name)
+    return try {
+        if (!target.isFile || target.length() != source.length()) {
+            targetDir.mkdirs()
+            val temp = File(targetDir, "${source.name}.tmp")
+            source.copyTo(temp, overwrite = true)
+            temp.setExecutable(true, false)
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+        target.setExecutable(true, false)
+        target
+    } catch (_: IOException) {
+        null
+    }
+}
+
+actual fun resolveAapt2(customBuildToolsPath: String): Aapt2Info {
+    val suffix = executableSuffix()
+
+    if (customBuildToolsPath.isNotBlank()) {
+        val custom = File(customBuildToolsPath, "aapt2$suffix")
+        if (custom.isFile && canRun(custom)) {
+            return Aapt2Info(custom.absolutePath, Aapt2Source.CUSTOM)
+        }
+    }
+
+    val embedded = extractEmbeddedAapt2()
+    if (embedded != null && canRun(embedded)) {
+        return Aapt2Info(embedded.absolutePath, Aapt2Source.EMBEDDED)
+    }
+
+    val sdkBuildTools = detectAndroidSdkPaths().buildToolsPath
+    if (sdkBuildTools.isNotBlank()) {
+        val fromSdk = File(sdkBuildTools, "aapt2$suffix")
+        if (fromSdk.isFile && canRun(fromSdk)) {
+            return Aapt2Info(fromSdk.absolutePath, Aapt2Source.SDK)
+        }
+    }
+
+    return Aapt2Info()
 }
 
 actual fun validateSettingsPaths(

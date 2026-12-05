@@ -13,9 +13,21 @@ data class SettingsPathValidation(
     val isAdbValid: Boolean = false,
     val isBuildToolsValid: Boolean = false,
     val isOutputValid: Boolean = false
+)
+
+enum class Aapt2Source {
+    NONE,
+    CUSTOM,
+    EMBEDDED,
+    SDK
+}
+
+data class Aapt2Info(
+    val executablePath: String = "",
+    val source: Aapt2Source = Aapt2Source.NONE
 ) {
-    val isAllValid: Boolean
-        get() = isAdbValid && isBuildToolsValid && isOutputValid
+    val isAvailable: Boolean
+        get() = source != Aapt2Source.NONE
 }
 
 data class DebugKeystoreInfo(
@@ -35,6 +47,8 @@ expect fun validateSettingsPaths(
 ): SettingsPathValidation
 
 expect fun findDebugKeystore(): DebugKeystoreInfo
+
+expect fun resolveAapt2(customBuildToolsPath: String): Aapt2Info
 
 expect fun openDirectoryInFileManager(path: String): Boolean
 

@@ -135,8 +135,7 @@ fun NavScreen() {
                             navController = navController,
                             navViewModel = navViewModel,
                             extractorViewModel = extractorViewModel,
-                            snackbarHostState = snackbarHostState,
-                            onNavigateToSettings = { navigateToRoute(Screen.SettingsScreen.route) }
+                            snackbarHostState = snackbarHostState
                         )
                     }
                 }
@@ -175,8 +174,7 @@ fun NavScreen() {
                     navController = navController,
                     navViewModel = navViewModel,
                     extractorViewModel = extractorViewModel,
-                    snackbarHostState = snackbarHostState,
-                    onNavigateToSettings = { navigateToRoute(Screen.SettingsScreen.route) }
+                    snackbarHostState = snackbarHostState
                 )
             }
         }
@@ -389,8 +387,7 @@ private fun AppNavHost(
     navController: NavHostController,
     navViewModel: NavViewModel,
     extractorViewModel: ExtractorViewModel,
-    snackbarHostState: SnackbarHostState,
-    onNavigateToSettings: () -> Unit
+    snackbarHostState: SnackbarHostState
 ) {
     NavHost(navController, startDestination = Screen.ExtractorScreen.route) {
         composable(route = Screen.SettingsScreen.route) {
@@ -416,8 +413,7 @@ private fun AppNavHost(
             }
             ExtractorScreen(
                 snackbarHostState = snackbarHostState,
-                extractorViewModel = extractorViewModel,
-                onNavigateToSettings = onNavigateToSettings
+                extractorViewModel = extractorViewModel
             )
         }
     }

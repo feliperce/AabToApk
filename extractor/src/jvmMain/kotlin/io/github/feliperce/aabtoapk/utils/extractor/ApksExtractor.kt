@@ -4,7 +4,6 @@ import com.android.tools.build.bundletool.androidtools.Aapt2Command
 import com.android.tools.build.bundletool.commands.BuildApksCommand
 import com.android.tools.build.bundletool.model.Password
 import com.android.tools.build.bundletool.model.SigningConfiguration
-import io.github.feliperce.aabtoapk.utils.platform.PlatformUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
@@ -16,11 +15,10 @@ import java.util.zip.ZipFile
 class ApksExtractor(
     private val aabPath: String,
     private val outputApksPath: String,
-    private val buildToolsPath: String
+    private val aapt2Path: String
 ) {
 
     private var signingConfig: SigningConfiguration? = null
-    private val platformUtils = PlatformUtils()
 
     suspend fun setSignConfig(
         keystorePath: String,
@@ -69,10 +67,6 @@ class ApksExtractor(
                     }
 
                     val formattedOutputPath = File(outputDir, newApksFileName).absolutePath
-                    val aapt2Path = File(
-                        buildToolsPath,
-                        "aapt2${platformUtils.getPlatformExtension()}"
-                    ).absolutePath
 
                     BuildApksCommand.builder()
                         .setBundlePath(Paths.get(aabPath))

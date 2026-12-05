@@ -19,6 +19,8 @@ actual fun validateSettingsPaths(
 
 actual fun findDebugKeystore(): DebugKeystoreInfo = DebugKeystoreInfo()
 
+actual fun resolveAapt2(customBuildToolsPath: String): Aapt2Info = Aapt2Info()
+
 actual fun openDirectoryInFileManager(path: String): Boolean = false
 
 actual fun fileExists(path: String): Boolean = path.isNotBlank() && File(path).isFile

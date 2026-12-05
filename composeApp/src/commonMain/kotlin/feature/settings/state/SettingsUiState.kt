@@ -15,7 +15,6 @@ data class SettingsUiState(
     val settingsData: SettingsData? = null,
     val settingsFormData: SettingsFormData = SettingsFormData(),
     val pathValidation: SettingsPathValidation = SettingsPathValidation(),
-    val isFormValid: Boolean = false,
     val isFirstAccess: Boolean = true,
     val successMsg: SuccessMsg = SuccessMsg(),
     val sdkDetectionStatus: SdkDetectionStatus = SdkDetectionStatus.NONE,

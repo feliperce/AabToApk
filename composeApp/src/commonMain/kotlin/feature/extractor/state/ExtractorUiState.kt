@@ -6,7 +6,6 @@ import io.github.feliperce.aabtoapk.utils.extractor.AdbDevice
 import io.github.feliperce.aabtoapk.utils.extractor.ErrorMsg
 import io.github.feliperce.aabtoapk.utils.extractor.SuccessMsg
 import shared.platform.DebugKeystoreInfo
-import shared.platform.SettingsPathValidation
 import shared.settings.SettingsData
 import ui.components.RadioItem
 
@@ -17,7 +16,7 @@ data class ExtractorUiState(
     val extractedApksPath: String = "",
     val lastInstalledIsApks: Boolean = true,
     val settingsData: SettingsData? = null,
-    val settingsValidation: SettingsPathValidation? = null,
+    val apksAvailable: Boolean? = null,
     val debugKeystoreInfo: DebugKeystoreInfo = DebugKeystoreInfo(),
     val keystoreList: List<Keystore> = listOf(),
     val extractionHistory: List<ExtractionHistoryItem> = emptyList(),

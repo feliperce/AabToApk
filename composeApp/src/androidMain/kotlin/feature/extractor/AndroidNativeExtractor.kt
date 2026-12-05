@@ -14,6 +14,7 @@ import io.github.feliperce.aabtoapk.utils.extractor.ErrorType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import shared.settings.SettingsData
+import utils.toReadableDetail
 import java.io.File
 
 class AndroidNativeExtractor(
@@ -228,18 +229,6 @@ class AndroidNativeExtractor(
         }
         val cleaned = withoutExt.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('_')
         return cleaned.ifBlank { "extracted" }
-    }
-
-    private fun Throwable.toReadableDetail(): String {
-        val root = generateSequence(this) { it.cause }.last()
-        val primary = message?.trim().orEmpty()
-        val rootMsg = root.message?.trim().orEmpty()
-        return when {
-            rootMsg.isNotEmpty() && rootMsg != primary && primary.isNotEmpty() -> "$primary\n$rootMsg"
-            primary.isNotEmpty() -> primary
-            rootMsg.isNotEmpty() -> rootMsg
-            else -> this::class.simpleName ?: toString()
-        }
     }
 
     private data class InputFileData(

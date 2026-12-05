@@ -3,8 +3,6 @@
     <string name="apks">APKS</string>
     <string name="universal_apk">APK Universal</string>
     <string name="install">INSTALAR</string>
-    <string name="settings_need_configuration">Algumas configurações precisam ser definidas para usar esta função, vá para "Configurações" e configure</string>
-    <string name="pay_attention">PRESTE ATENÇÃO</string>
     <string name="extract">EXTRAIR</string>
     <string name="keystore_sign">Assinatura Keystore</string>
     <string name="name">Nome</string>
@@ -22,9 +20,9 @@
     <string name="remove_keystore_data">REMOVER DADOS DO KEYSTORE</string>
     <string name="remove_keystore">Remover %1$s?</string>
     <string name="remove">REMOVER</string>
-    <string name="adb_dir_path">Caminho do ADB</string>
+    <string name="adb_dir_path">Caminho do ADB (opcional)</string>
     <string name="adb_directory">Diretório do ADB</string>
-    <string name="build_tools_dir_path">Caminho das Build Tools</string>
+    <string name="build_tools_dir_path">Caminho das Build Tools (opcional)</string>
     <string name="build_tools_directory">Diretório das Build Tools</string>
     <string name="output_dir_path">Caminho de Saída</string>
     <string name="output_directory">Diretório de Saída</string>
@@ -46,18 +44,17 @@
     <string name="install_apk_error">ERRO AO INSTALAR APK</string>
     <string name="error_install_apks">Erro ao instalar APKS</string>
     <string name="cancel">Cancelar</string>
-    <string name="open_settings">Abrir configurações</string>
     <string name="drop_aab_hint">Arraste um arquivo .aab aqui ou clique para selecionar</string>
     <string name="drop_keystore_hint">Arraste um arquivo .keystore / .jks / .p12 aqui ou clique para selecionar</string>
     <string name="drop_file_active">Solte para selecionar o arquivo</string>
     <string name="output_format">Formato de saída</string>
     <string name="extraction_ready">Pronto para instalar</string>
     <string name="android_tools">Ferramentas do Android SDK</string>
-    <string name="android_tools_subtitle">Caminhos usados para gerar e instalar pacotes APK/APKS</string>
+    <string name="android_tools_subtitle">Opcional. Detectado automaticamente quando vazio</string>
     <string name="output_section">Destino de Saída</string>
-    <string name="output_section_subtitle">Pasta onde os arquivos extraídos serão salvos</string>
+    <string name="output_section_subtitle">Pasta onde os arquivos extraídos são salvos. Padrão: Downloads/AabToApk</string>
     <string name="configured">Configurado</string>
-    <string name="not_configured">Pendente</string>
+    <string name="automatic">Automático</string>
     <string name="extracting">Processando...</string>
     <string name="extractor_subtitle">Extraia e instale APK ou APKS a partir de Android App Bundles</string>
     <string name="keystore_subtitle">Perfil de assinatura opcional salvo localmente</string>
@@ -77,7 +74,6 @@
     <string name="clear_file">Limpar arquivo</string>
     <string name="show_details">Ver detalhes</string>
     <string name="hide_details">Ocultar detalhes</string>
-    <string name="hint_configure_settings">Configure caminhos válidos do SDK em Configurações</string>
     <string name="hint_select_aab">Selecione um arquivo .aab para extrair</string>
     <string name="hint_complete_keystore">Preencha os dados do keystore ou ative o de debug</string>
     <string name="hint_debug_keystore_missing">A debug.keystore padrão não foi encontrada</string>
@@ -98,4 +94,5 @@
     <string name="history_empty_subtitle">Os pacotes APKS e APK extraídos aparecerão aqui para reinstalação rápida</string>
     <string name="debug_keystore_builtin_ready">Keystore de debug integrada pronta</string>
     <string name="android_no_settings_needed">Nenhuma configuração extra é necessária no Android. A extração e a assinatura rodam localmente no seu dispositivo.</string>
+    <string name="apks_unavailable_hint">O APKS precisa do aapt2, que não foi encontrado. Configure a pasta das Build Tools em Configurações.</string>
 </resources>

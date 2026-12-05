@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import shared.platform.detectAndroidSdkPaths
-import shared.platform.isDesktop
 import shared.platform.validateSettingsPaths
 import shared.settings.SettingsData
 
@@ -31,7 +30,7 @@ class SettingsViewModel(
 
     private val intentChannel = Channel<SettingsIntent>(Channel.UNLIMITED)
 
-    private val _settingsState = MutableStateFlow(SettingsUiState(isFormValid = false))
+    private val _settingsState = MutableStateFlow(SettingsUiState())
     val settingsState: StateFlow<SettingsUiState> = _settingsState.asStateFlow()
 
     init {
@@ -129,10 +128,7 @@ class SettingsViewModel(
                 )
             }
             updateState {
-                it.copy(
-                    pathValidation = validation,
-                    isFormValid = if (isDesktop) validation.isAllValid else true
-                )
+                it.copy(pathValidation = validation)
             }
         }
     }
@@ -160,7 +156,6 @@ class SettingsViewModel(
                     it.copy(
                         settingsFormData = updatedForm,
                         pathValidation = validation,
-                        isFormValid = if (isDesktop) validation.isAllValid else true,
                         sdkDetectionStatus = SdkDetectionStatus.FOUND,
                         sdkDetectionEventId = it.sdkDetectionEventId + 1
                     )

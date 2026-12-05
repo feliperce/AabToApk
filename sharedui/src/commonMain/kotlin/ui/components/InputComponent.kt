@@ -164,11 +164,11 @@ fun RadioGroup(
             SegmentedButton(
                 selected = isSelected,
                 onClick = {
-                    if (isEnabled) {
+                    if (isEnabled && item.enabled) {
                         onItemSelected(item)
                     }
                 },
-                enabled = isEnabled,
+                enabled = isEnabled && item.enabled,
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,
                     count = radioOptions.size,
@@ -515,7 +515,8 @@ data class RadioItem(
     val id: String = Uuid.random().toHexString(),
     val text: String,
     val data: Any? = null,
-    var isSelected: Boolean = false
+    var isSelected: Boolean = false,
+    val enabled: Boolean = true
 )
 
 val aabInputType: FileKitType = FileKitType.File(
@@ -548,6 +549,22 @@ private fun RadioGroupPreview() {
             ),
             onItemSelected = {},
             selectedOption = RadioItem(text = "APKS")
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun RadioGroupDisabledOptionPreview() {
+    AabToApkTheme {
+        val universal = RadioItem(text = "Universal APK", isSelected = true)
+        RadioGroup(
+            radioOptions = listOf(
+                RadioItem(text = "APKS", enabled = false),
+                universal
+            ),
+            onItemSelected = {},
+            selectedOption = universal
         )
     }
 }

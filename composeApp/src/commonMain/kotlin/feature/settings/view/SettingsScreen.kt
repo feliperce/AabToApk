@@ -8,11 +8,11 @@ import aabtoapk.composeapp.generated.resources.adb_directory
 import aabtoapk.composeapp.generated.resources.android_no_settings_needed
 import aabtoapk.composeapp.generated.resources.android_tools
 import aabtoapk.composeapp.generated.resources.android_tools_subtitle
+import aabtoapk.composeapp.generated.resources.automatic
 import aabtoapk.composeapp.generated.resources.build_tools_dir_path
 import aabtoapk.composeapp.generated.resources.build_tools_directory
 import aabtoapk.composeapp.generated.resources.configured
 import aabtoapk.composeapp.generated.resources.detect_sdk
-import aabtoapk.composeapp.generated.resources.not_configured
 import aabtoapk.composeapp.generated.resources.output_dir_path
 import aabtoapk.composeapp.generated.resources.output_directory
 import aabtoapk.composeapp.generated.resources.output_section
@@ -188,7 +188,6 @@ fun SettingsScreen(
                 settingsFormData = settingsFormData,
                 pathValidation = settingsUiState.pathValidation,
                 settingsFormDataCallback = settingsFormDataCallback,
-                isFormValid = settingsUiState.isFormValid,
                 onSettingsFormChange = onFormDataChange
             )
         }
@@ -207,7 +206,6 @@ fun SettingsScreen(
 @Composable
 fun SettingsContent(
     modifier: Modifier = Modifier,
-    isFormValid: Boolean,
     settingsFormData: SettingsFormData,
     pathValidation: SettingsPathValidation = SettingsPathValidation(),
     settingsFormDataCallback: SettingsFormDataCallback,
@@ -374,7 +372,6 @@ fun SettingsContent(
             Button(
                 modifier = Modifier.height(44.dp),
                 onClick = settingsFormDataCallback.onSaveButtonClick,
-                enabled = isFormValid,
                 shapes = ButtonDefaults.shapes(),
                 contentPadding = PaddingValues(horizontal = 24.dp)
             ) {
@@ -405,7 +402,7 @@ private fun StatusBadge(isConfigured: Boolean) {
     ) {
         Text(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            text = stringResource(if (isConfigured) Res.string.configured else Res.string.not_configured),
+            text = stringResource(if (isConfigured) Res.string.configured else Res.string.automatic),
             style = MaterialTheme.typography.labelMedium,
             color = contentColor
         )
@@ -427,7 +424,6 @@ private fun SettingsContentPreview() {
         SettingsContent(
             settingsFormData = SettingsFormData(),
             settingsFormDataCallback = SettingsFormDataCallback(onSaveButtonClick = {}),
-            isFormValid = true,
             onSettingsFormChange = {}
         )
     }

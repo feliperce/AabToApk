@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 import shared.platform.currentTimeMillis
 import shared.platform.findDebugKeystore
 import shared.platform.isDesktop
-import shared.platform.validateSettingsPaths
+import shared.platform.resolveAapt2
 import shared.settings.SettingsData
 import ui.components.RadioItem
 
@@ -205,13 +205,9 @@ class ExtractorViewModel(
         observingSettings = true
         viewModelScope.launch {
             extractorUseCase.getSettings().collect { settings ->
-                val validation = if (isDesktop) {
+                val apksAvailable = if (isDesktop) {
                     withContext(Dispatchers.IO) {
-                        validateSettingsPaths(
-                            adbPath = settings.adbPath,
-                            buildToolsPath = settings.buildToolsPath,
-                            outputPath = settings.outputPath
-                        )
+                        resolveAapt2(settings.buildToolsPath).isAvailable
                     }
                 } else {
                     null
@@ -219,10 +215,10 @@ class ExtractorViewModel(
                 updateState {
                     it.copy(
                         settingsData = settings,
-                        settingsValidation = validation
+                        apksAvailable = apksAvailable
                     )
                 }
-                if (isDesktop && settings.adbPath.isNotBlank()) {
+                if (isDesktop) {
                     refreshAdbDevices(settings)
                 }
             }
@@ -232,7 +228,7 @@ class ExtractorViewModel(
     private fun refreshAdbDevices(settingsOverride: SettingsData? = null) {
         if (!isDesktop) return
         val settings = settingsOverride ?: _extractorState.value.settingsData
-        if (settings == null || settings.adbPath.isBlank()) {
+        if (settings == null) {
             updateState {
                 it.copy(
                     adbDevices = emptyList(),

@@ -1,4 +1,5 @@
 [versions]
+aapt2 = "9.5.3-16666295"
 agp = "9.5.3"
 android-compileSdk = "37"
 android-minSdk = "26"

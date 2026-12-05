@@ -141,8 +141,6 @@ fun HistoryScreen(
         hideDetailsLabel = stringResource(Res.string.hide_details)
     )
 
-    val needsSettingsConfig = shared.platform.isDesktop && extractorUiState.settingsValidation?.isAllValid == false
-
     Box(modifier = Modifier.fillMaxSize()) {
         HistoryContent(
             modifier = Modifier
@@ -156,7 +154,6 @@ fun HistoryScreen(
             adbDevices = extractorUiState.adbDevices,
             selectedDeviceId = extractorUiState.selectedDeviceId,
             isRefreshingDevices = extractorUiState.isRefreshingDevices,
-            needsSettingsConfig = needsSettingsConfig,
             isLoading = extractorUiState.loading,
             onSelectAdbDevice = { deviceId ->
                 extractorViewModel.sendIntent(ExtractorIntent.SelectAdbDevice(deviceId))
@@ -220,7 +217,6 @@ fun HistoryContent(
     adbDevices: List<AdbDevice> = emptyList(),
     selectedDeviceId: String? = null,
     isRefreshingDevices: Boolean = false,
-    needsSettingsConfig: Boolean = false,
     isLoading: Boolean = false,
     onSelectAdbDevice: (String) -> Unit = {},
     onRefreshAdbDevices: () -> Unit = {},
@@ -261,16 +257,14 @@ fun HistoryContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (!needsSettingsConfig) {
-                        AdbDeviceSelector(
-                            devices = adbDevices,
-                            selectedDeviceId = selectedDeviceId,
-                            isRefreshing = isRefreshingDevices,
-                            enabled = !isLoading,
-                            onSelectDevice = onSelectAdbDevice,
-                            onRefreshDevices = onRefreshAdbDevices
-                        )
-                    }
+                    AdbDeviceSelector(
+                        devices = adbDevices,
+                        selectedDeviceId = selectedDeviceId,
+                        isRefreshing = isRefreshingDevices,
+                        enabled = !isLoading,
+                        onSelectDevice = onSelectAdbDevice,
+                        onRefreshDevices = onRefreshAdbDevices
+                    )
 
                     if (items.isNotEmpty()) {
                         OutlinedButton(

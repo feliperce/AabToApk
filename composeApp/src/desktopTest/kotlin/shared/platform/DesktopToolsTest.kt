@@ -40,7 +40,6 @@ class DesktopToolsTest {
             assertFalse(missingValidation.isAdbValid)
             assertFalse(missingValidation.isBuildToolsValid)
             assertTrue(missingValidation.isOutputValid)
-            assertFalse(missingValidation.isAllValid)
 
             val isWindows = System.getProperty("os.name").orEmpty().lowercase().contains("win")
             val ext = if (isWindows) ".exe" else ""
@@ -55,7 +54,6 @@ class DesktopToolsTest {
             assertTrue(validValidation.isAdbValid)
             assertTrue(validValidation.isBuildToolsValid)
             assertTrue(validValidation.isOutputValid)
-            assertTrue(validValidation.isAllValid)
         } finally {
             tempRoot.deleteRecursively()
         }
