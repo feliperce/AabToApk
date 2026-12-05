@@ -3,7 +3,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKotlinMultiplatformLibrary)
-    alias(libs.plugins.kotlinSerialization)
 }
 
 kotlin {
@@ -25,14 +24,10 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.ktor.serialization.json)
-            implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.logging)
-            implementation(libs.ktor.client.content.negotiation)
-
+            implementation(libs.kotlinx.coroutines.core)
+        }
+        jvmMain.dependencies {
             implementation(libs.bundletool)
-
-            implementation(libs.kotlinx.datetime)
         }
     }
 }

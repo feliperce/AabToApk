@@ -52,11 +52,33 @@ fun ErrorDialog(
     showDetailsLabel: String = "Show details",
     hideDetailsLabel: String = "Hide details"
 ) {
-    if (showDialog.value) {
+    ErrorDialog(
+        visible = showDialog.value,
+        onDismiss = { showDialog.value = false },
+        title = title,
+        msg = msg,
+        detail = detail,
+        showDetailsLabel = showDetailsLabel,
+        hideDetailsLabel = hideDetailsLabel
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ErrorDialog(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    title: String = "",
+    msg: String,
+    detail: String? = null,
+    showDetailsLabel: String = "Show details",
+    hideDetailsLabel: String = "Hide details"
+) {
+    if (visible) {
         var expanded by remember(detail) { mutableStateOf(false) }
 
         AlertDialog(
-            onDismissRequest = { showDialog.value = false },
+            onDismissRequest = onDismiss,
             shape = RoundedCornerShape(28.dp),
             icon = {
                 Icon(
@@ -67,7 +89,7 @@ fun ErrorDialog(
             },
             confirmButton = {
                 Button(
-                    onClick = { showDialog.value = false },
+                    onClick = onDismiss,
                     shapes = ButtonDefaults.shapes(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,

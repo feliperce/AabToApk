@@ -8,11 +8,12 @@ import feature.extractor.model.ExtractorFormData
 import feature.extractor.model.Keystore
 import feature.extractor.state.ExtractorIntent
 import feature.extractor.state.ExtractorUiState
-import io.github.feliperce.aabtoapk.utils.extractor.ApksExtractor
 import io.github.feliperce.aabtoapk.utils.extractor.ErrorMsg
 import io.github.feliperce.aabtoapk.utils.extractor.ErrorType
+import io.github.feliperce.aabtoapk.utils.extractor.ExtractorOption
 import io.github.feliperce.aabtoapk.utils.extractor.SuccessMsg
 import io.github.feliperce.aabtoapk.utils.extractor.SuccessMsgType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,8 +23,11 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import shared.platform.currentTimeMillis
+import shared.platform.findDebugKeystore
 import shared.platform.isDesktop
+import shared.platform.validateSettingsPaths
 import shared.settings.SettingsData
 import ui.components.RadioItem
 
@@ -70,6 +74,9 @@ class ExtractorViewModel(
                     is ExtractorIntent.GetSettingsData -> {
                         getSettingsData()
                     }
+                    is ExtractorIntent.CheckDebugKeystore -> {
+                        checkDebugKeystore()
+                    }
                     is ExtractorIntent.SaveKeystore -> {
                         saveKeystore(intent.keystore)
                     }
@@ -95,10 +102,10 @@ class ExtractorViewModel(
                         setShowErrorDialog(intent.show)
                     }
                     is ExtractorIntent.UpdateAabPath -> {
-                        updateAabPath(intent.path)
+                        updateAabPath(intent.path, intent.displayName)
                     }
                     is ExtractorIntent.UpdateKeystore -> {
-                        updateKeystore(intent.keystore)
+                        updateKeystore(intent.keystore, intent.displayName)
                     }
                     is ExtractorIntent.UpdateUseDebugKeystore -> {
                         updateUseDebugKeystore(intent.useDebug)
@@ -133,6 +140,13 @@ class ExtractorViewModel(
     }
 
     private fun removeKeystore(keystore: Keystore) {
+        updateState {
+            it.copy(
+                keystore = Keystore(),
+                keystoreDisplayName = "",
+                showKeystoreRemoveDialog = false
+            )
+        }
         viewModelScope.launch {
             extractorUseCase.deleteKeystore(keystore)
         }
@@ -176,12 +190,38 @@ class ExtractorViewModel(
         }
     }
 
+    private fun checkDebugKeystore() {
+        if (!isDesktop) return
+        viewModelScope.launch {
+            val info = withContext(Dispatchers.IO) {
+                findDebugKeystore()
+            }
+            updateState { it.copy(debugKeystoreInfo = info) }
+        }
+    }
+
     private fun getSettingsData() {
         if (observingSettings) return
         observingSettings = true
         viewModelScope.launch {
             extractorUseCase.getSettings().collect { settings ->
-                updateState { it.copy(settingsData = settings) }
+                val validation = if (isDesktop) {
+                    withContext(Dispatchers.IO) {
+                        validateSettingsPaths(
+                            adbPath = settings.adbPath,
+                            buildToolsPath = settings.buildToolsPath,
+                            outputPath = settings.outputPath
+                        )
+                    }
+                } else {
+                    null
+                }
+                updateState {
+                    it.copy(
+                        settingsData = settings,
+                        settingsValidation = validation
+                    )
+                }
                 if (isDesktop && settings.adbPath.isNotBlank()) {
                     refreshAdbDevices(settings)
                 }
@@ -228,6 +268,19 @@ class ExtractorViewModel(
     }
 
     private fun extractAab(extractorFormData: ExtractorFormData) {
+        if (!extractorFormData.useDebugKeystore) {
+            val keystore = extractorFormData.keystore
+            if (keystore.name.isNotEmpty()) {
+                val existingKeystore = _extractorState.value.keystoreList.find { it.name == keystore.name }
+                val keystoreToSave = if (existingKeystore != null && keystore.id == null) {
+                    keystore.copy(id = existingKeystore.id)
+                } else {
+                    keystore
+                }
+                saveKeystore(keystoreToSave)
+            }
+        }
+
         updateState { it.copy(loading = true, extractedApksPath = "") }
         viewModelScope.launch {
             extractorUseCase.extractAab(
@@ -240,12 +293,25 @@ class ExtractorViewModel(
                             extractedApksPath = output
                         )
                     }
-                    val formatOption = (extractorFormData.selectedExtractOption.data as? ApksExtractor.ExtractorOption)
-                        ?: ApksExtractor.ExtractorOption.APKS
-                    val aabName = extractorFormData.aabPath
-                        .substringAfterLast('/')
-                        .substringAfterLast('\\')
-                        .ifBlank { output.substringAfterLast('/').substringAfterLast('\\') }
+                    val formatOption = (extractorFormData.selectedExtractOption.data as? ExtractorOption)
+                        ?: if (isDesktop) ExtractorOption.APKS else ExtractorOption.UNIVERSAL_APK
+                    val outputFileName = output.substringAfterLast('/').substringAfterLast('\\')
+                    val aabName = when {
+                        extractorFormData.aabDisplayName.isNotBlank() -> extractorFormData.aabDisplayName
+                        extractorFormData.aabPath.startsWith("content://", ignoreCase = true) -> {
+                            outputFileName
+                                .removeSuffix("-(universal).apk")
+                                .removeSuffix(".apk")
+                                .removeSuffix(".apks")
+                                .ifBlank { "extracted" } + ".aab"
+                        }
+                        else -> {
+                            extractorFormData.aabPath
+                                .substringAfterLast('/')
+                                .substringAfterLast('\\')
+                                .ifBlank { outputFileName }
+                        }
+                    }
                     viewModelScope.launch {
                         extractorUseCase.addExtractionHistory(
                             ExtractionHistoryItem(
@@ -259,7 +325,13 @@ class ExtractorViewModel(
                     }
                 },
                 onFailure = { errorMsg ->
-                    updateState { it.copy(loading = false, errorMsg = errorMsg) }
+                    updateState {
+                        it.copy(
+                            loading = false,
+                            errorMsg = errorMsg,
+                            showErrorDialog = errorMsg.type != ErrorType.NONE
+                        )
+                    }
                 }
             )
         }
@@ -275,7 +347,9 @@ class ExtractorViewModel(
     }
 
     private fun installApks(extractorFormData: ExtractorFormData) {
-        val settingsData = extractorFormData.settingsData ?: _extractorState.value.settingsData
+        val settingsData = extractorFormData.settingsData
+            ?: _extractorState.value.settingsData
+            ?: if (!isDesktop) SettingsData("", "", "") else null
         installPath(
             path = _extractorState.value.extractedApksPath,
             isApks = true,
@@ -284,7 +358,9 @@ class ExtractorViewModel(
     }
 
     private fun installApk(extractorFormData: ExtractorFormData) {
-        val settingsData = extractorFormData.settingsData ?: _extractorState.value.settingsData
+        val settingsData = extractorFormData.settingsData
+            ?: _extractorState.value.settingsData
+            ?: if (!isDesktop) SettingsData("", "", "") else null
         installPath(
             path = _extractorState.value.extractedApksPath,
             isApks = false,
@@ -297,7 +373,7 @@ class ExtractorViewModel(
             ?: if (!isDesktop) SettingsData("", "", "") else null
         installPath(
             path = item.outputPath,
-            isApks = item.format == ApksExtractor.ExtractorOption.APKS,
+            isApks = item.format == ExtractorOption.APKS,
             settingsData = settingsData
         )
     }
@@ -311,7 +387,11 @@ class ExtractorViewModel(
         val deviceId = _extractorState.value.selectedDeviceId
         if (settingsData == null) {
             updateState {
-                it.copy(loading = false, errorMsg = ErrorMsg(type = ErrorType.INVALID_SETTINGS))
+                it.copy(
+                    loading = false,
+                    errorMsg = ErrorMsg(type = ErrorType.INVALID_SETTINGS),
+                    showErrorDialog = true
+                )
             }
             return
         }
@@ -332,7 +412,13 @@ class ExtractorViewModel(
                         }
                     },
                     onFailure = { errorMsg ->
-                        updateState { it.copy(loading = false, errorMsg = errorMsg) }
+                        updateState {
+                            it.copy(
+                                loading = false,
+                                errorMsg = errorMsg,
+                                showErrorDialog = errorMsg.type != ErrorType.NONE
+                            )
+                        }
                     }
                 )
             } else {
@@ -350,7 +436,13 @@ class ExtractorViewModel(
                         }
                     },
                     onFailure = { errorMsg ->
-                        updateState { it.copy(loading = false, errorMsg = errorMsg) }
+                        updateState {
+                            it.copy(
+                                loading = false,
+                                errorMsg = errorMsg,
+                                showErrorDialog = errorMsg.type != ErrorType.NONE
+                            )
+                        }
                     }
                 )
             }
@@ -365,12 +457,33 @@ class ExtractorViewModel(
         updateState { it.copy(showErrorDialog = show) }
     }
 
-    private fun updateAabPath(path: String) {
-        updateState { it.copy(aabPath = path) }
+    private fun updateAabPath(path: String, displayName: String) {
+        val resolvedName = when {
+            path.isBlank() -> ""
+            displayName.isNotBlank() -> displayName
+            else -> ""
+        }
+        updateState {
+            it.copy(
+                aabPath = path,
+                aabDisplayName = resolvedName
+            )
+        }
     }
 
-    private fun updateKeystore(keystore: Keystore) {
-        updateState { it.copy(keystore = keystore) }
+    private fun updateKeystore(keystore: Keystore, displayName: String?) {
+        updateState { state ->
+            val resolvedName = when {
+                keystore.path.isBlank() -> ""
+                displayName != null -> displayName
+                keystore.path != state.keystore.path -> ""
+                else -> state.keystoreDisplayName
+            }
+            state.copy(
+                keystore = keystore,
+                keystoreDisplayName = resolvedName
+            )
+        }
     }
 
     private fun updateUseDebugKeystore(useDebug: Boolean) {

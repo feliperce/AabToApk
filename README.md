@@ -1,15 +1,14 @@
-![Kotlin Badge](https://img.shields.io/badge/kotlin-v2.1.10-%237F52FF?logo=kotlin)
-![Compose Badge](https://img.shields.io/badge/compose_multiplatform-v1.8.0-%234285F4?logo=jetpackcompose)
+![Kotlin Badge](https://img.shields.io/badge/kotlin-v2.5.0-%237F52FF?logo=kotlin)
+![Compose Badge](https://img.shields.io/badge/compose_multiplatform-v1.13.0-%234285F4?logo=jetpackcompose)
 ![Platform Windows Badge](https://img.shields.io/badge/platform-windows-%230078D4?logo=windows)
 ![Platform Linux Badge](https://img.shields.io/badge/platform-Linux-%23FCC624?logo=linux)
 ![Platform MacOS Badge](https://img.shields.io/badge/platform-macOS-%23000000?logo=macos)
 ![Android Badge](https://img.shields.io/badge/platform-Android-%2334A853?logo=android)
 ![WebAssembly](https://img.shields.io/badge/platform-WebAssembly-23000000?logo=webassembly&color=%23654FF0)
-![Ktor Server](https://img.shields.io/badge/platform-Ktor_server-23000000?logo=ktor&color=%23087CFA)
 
 # AabToApk - Extract .apk from .aab
 
-AabToApk is a powerful, cross-platform tool that allows developers to extract APK files from Android App Bundles (AAB). Built with Kotlin Multiplatform, it provides a consistent experience across Desktop, Android, Web, and Server platforms.
+AabToApk is a cross-platform tool that allows developers to extract and sign APK files from Android App Bundles (AAB) completely locally. Built with Kotlin Multiplatform, it runs 100% offline across Desktop, Android, and Web without any backend server.
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/25b4e1a1-daeb-42f8-8f4d-8f8fec949845" width=50% height=50%>
@@ -17,47 +16,39 @@ AabToApk is a powerful, cross-platform tool that allows developers to extract AP
 
 ## Features
 
-- Extract APK files from AAB bundles
-- Support for multiple platforms (Windows, macOS, Linux, Android, Web)
-- Local extraction on Desktop and Android
-- Remote extraction via Web interface
-- User-friendly interface with Material 3 design
-- Keystore management for signing APKs
+- Extract Universal APK (and APKS on Desktop) from AAB bundles
+- 100% local processing across Windows, macOS, Linux, Android, and Web — no backend server required
+- Built-in debug signing or custom JKS / PKCS#12 keystores (`.keystore`, `.jks`, `.p12`, `.pfx`)
+- Material 3 Expressive interface
+- Extraction history and saved keystore profiles
 
 ## Platforms
 
 ### Desktop (Windows, macOS, Linux)
-- Native application with local extraction capabilities
-- 100% code sharing with Android version
+- Native application with local extraction and ADB installation
 - Available as native installers (MSI, DMG, DEB)
 
 ### Android
-- Full-featured mobile application
-- Local extraction without server dependency
+- Fully offline mobile application
+- Extracts and signs Universal APKs directly on device and launches the system installer
 
-### Web (WebAssembly)
-- Browser-based interface
-- Uses server API for extraction
-
-### Server
-- Ktor-based backend service
-- Handles extraction requests from web clients
-- Manages extraction jobs with Quartz
+### Web
+- Runs entirely in the browser on a dedicated background worker
+- Files never leave the user's device, with no file size limit
 
 ## Development
 
 ### Prerequisites
-- JDK 11 or higher
-- Android SDK
-- PostgreSQL (for server component)
+- JDK 21
+- Android SDK (for Android builds and Desktop tools)
 
 ### Project Structure
-- **composeApp**: Main application module for Android and Desktop platforms
-- **remoteApp**: Web application module using WebAssembly
-- **server**: Ktor server module
-- **extractor**: Core functionality for extracting APK from AAB
-- **sharedRemote**: Shared code between server and remote app
-- **sharedui**: Shared UI components
+- **androidApp**: Android application entry point
+- **composeApp**: Shared application UI and logic for Android and Desktop
+- **webApp**: Web application module
+- **localExtractor**: Pure-Kotlin AAB-to-APK converter, binary XML/ARSC encoder, keystore reader (JKS + PKCS#12), and APK Signature Scheme v2 signer used by Android and Web
+- **extractor**: Desktop bundletool and ADB wrapper
+- **sharedui**: Shared UI components and Material 3 theme
 
 ### Building and Running
 
@@ -68,41 +59,19 @@ AabToApk is a powerful, cross-platform tool that allows developers to extract AP
 
 #### Android Application
 ```bash
-./gradlew :composeApp:installDebug
+./gradlew :androidApp:installDebug
 ```
 
-#### Server
+#### Web Application
 ```bash
-./gradlew :server:run
-```
-
-#### Web (WASM) Application
-```bash
-./gradlew :remoteApp:wasmJsBrowserDevelopmentRun
+./gradlew :webApp:wasmJsBrowserDevelopmentRun
 ```
 
 ## Architecture
-- Multi-module architecture with shared code between platforms
+- Multi-module Kotlin Multiplatform architecture
 - MVI (Model-View-Intent) pattern for UI state management
 - Dependency injection with Koin
-- Database access with Room (local) and Exposed (server)
-
-## Screenshots
-
-### Desktop
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/ac74ff94-1fa5-4dc9-8d0d-29fe0aef11d7" width=50% height=50%>
-</p>
-
-### Android
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/278cb8ff-8a69-4eb1-87dc-471776201b02" width=50% height=50%>
-</p>
-
-### Web (WASM)
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/bf149c07-32c2-4401-9b53-bcc9f3dda938" width=50% height=50%>
-</p>
+- Local persistence with Room and DataStore
 
 ## License
 This project is licensed under the MIT License - see the LICENSE file for details.

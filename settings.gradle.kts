@@ -33,9 +33,7 @@ dependencyResolutionManagement {
 
 include(":androidApp")
 include(":composeApp")
-include(":remoteApp")
-include(":server")
+include(":webApp")
 include(":extractor")
 include(":sharedui")
-include(":sharedRemote")
-include(":wasmExtractor")
+include(":localExtractor")

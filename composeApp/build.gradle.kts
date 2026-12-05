@@ -36,11 +36,9 @@ kotlin {
 
     sourceSets {
         androidMain.dependencies {
+            implementation(projects.localExtractor)
             implementation(libs.androidx.activity.compose)
             implementation(libs.koin.android)
-            implementation(libs.ktor.client.okhttp)
-            implementation(libs.ktor.client.content.negotiation)
-            implementation(libs.ktor.serialization.json)
         }
 
         commonTest.dependencies {
@@ -51,7 +49,6 @@ kotlin {
 
         commonMain.dependencies {
             implementation(projects.sharedui)
-            implementation(projects.sharedRemote)
             implementation(projects.extractor)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
@@ -74,7 +71,6 @@ kotlin {
 
             implementation(libs.navigation.compose)
 
-            implementation(libs.bundletool)
             implementation(libs.kotlin.multiplatform.appdirs)
 
             implementation(libs.filekit.core)

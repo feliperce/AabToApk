@@ -8,6 +8,7 @@ import io.github.feliperce.aabtoapk.utils.extractor.ApksExtractor
 import io.github.feliperce.aabtoapk.utils.extractor.ApksInstall
 import io.github.feliperce.aabtoapk.utils.extractor.ErrorMsg
 import io.github.feliperce.aabtoapk.utils.extractor.ErrorType
+import io.github.feliperce.aabtoapk.utils.extractor.ExtractorOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import shared.platform.findDebugKeystore
@@ -87,7 +88,7 @@ class DesktopNativeExtractor(
                 if (!hasError) {
                     apksExtractor.aabToApks(
                         apksFileName = aabFile.nameWithoutExtension,
-                        extractorOption = formData.selectedExtractOption.data as ApksExtractor.ExtractorOption,
+                        extractorOption = formData.selectedExtractOption.data as ExtractorOption,
                         onSuccess = { output, _ -> onSuccess(output) },
                         onFailure = onFailure
                     )

@@ -2,111 +2,114 @@ package feature.extractor
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import feature.extractor.model.ExtractorFormData
-import shared.settings.SettingsData
-import io.github.feliperce.aabtoapk.feature.extractor.data.remote.ExtractorApi
-import io.github.feliperce.aabtoapk.feature.extractor.model.AabFileDto
-import io.github.feliperce.aabtoapk.feature.extractor.repository.ExtractorRepository
+import io.github.feliperce.aabtoapk.localextractor.DebugSigningKey
+import io.github.feliperce.aabtoapk.localextractor.KeystoreReader
+import io.github.feliperce.aabtoapk.localextractor.LocalAabToApkConverter
 import io.github.feliperce.aabtoapk.utils.extractor.ErrorMsg
 import io.github.feliperce.aabtoapk.utils.extractor.ErrorType
-import io.github.feliperce.aabtoapk.data.remote.Resource
-import io.ktor.client.*
-import io.ktor.client.engine.okhttp.*
-import io.ktor.client.plugins.contentnegotiation.*
-import io.ktor.client.request.*
-import io.ktor.client.request.forms.*
-import io.ktor.client.statement.*
-import io.ktor.client.call.body
-import io.ktor.http.*
-import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
-import io.ktor.client.plugins.defaultRequest
-import kotlinx.serialization.json.Json
+import shared.settings.SettingsData
 import java.io.File
-import java.net.URL
-import io.github.feliperce.aabtoapk.data.remote.response.ExtractorResponse
-import io.ktor.client.plugins.onUpload
 
 class AndroidNativeExtractor(
-    private val context: Context,
-    private val httpClient: HttpClient
+    private val context: Context
 ) : NativeExtractor {
 
-    @OptIn(io.ktor.utils.io.InternalAPI::class)
     override suspend fun extractAab(
         formData: ExtractorFormData,
         onSuccess: (String) -> Unit,
         onFailure: (ErrorMsg) -> Unit
     ) {
-        withContext(Dispatchers.IO) {
-            try {
-                val aabFile = File(formData.aabPath)
-                if (!aabFile.exists()) {
-                    withContext(Dispatchers.Main) {
-                        onFailure(ErrorMsg(type = ErrorType.AAB_EXTRACT_FAILURE))
-                    }
-                    return@withContext
-                }
+        val aabInput = withContext(Dispatchers.IO) {
+            runCatching { readInputFile(formData.aabPath) }
+        }.getOrElse { error ->
+            withContext(Dispatchers.Main) {
+                onFailure(
+                    ErrorMsg(
+                        type = ErrorType.AAB_EXTRACT_FAILURE,
+                        detail = error.toReadableDetail()
+                    )
+                )
+            }
+            return
+        }
 
-                val extractorOptionId = if (formData.selectedExtractOption.data.toString() == "UNIVERSAL_APK") "apk" else "apks"
-                
-                val keystoreFile = File(formData.keystore.path)
-                val isDebugKeystore = !keystoreFile.exists()
-
-                val response = httpClient.submitFormWithBinaryData(
-                    url = io.github.feliperce.aabtoapk.data.remote.ServerConstants.PROXY_BASE_URL + "/uploadAab",
-                    formData = formData {
-                        if (!isDebugKeystore) {
-                            append("alias", formData.keystore.keyAlias)
-                            append("keystorePassword", formData.keystore.password)
-                            append("keyPassword", formData.keystore.keyPassword)
-                            append("keystore", keystoreFile.readBytes(), Headers.build {
-                                append(HttpHeaders.ContentDisposition, "filename=\"${keystoreFile.name}\"")
-                            })
-                        }
-                        append("extractorOption", extractorOptionId)
-                        append("aab", aabFile, Headers.build {
-                            append(HttpHeaders.ContentDisposition, "filename=\"${aabFile.name}\"")
-                        })
-                    }
-                ) {
-                    header(HttpHeaders.Authorization, "Bearer test_token")
-                }
-
-                if (response.status == HttpStatusCode.OK) {
-                    val data = response.body<ExtractorResponse>()
-                    if (data.downloadUrl != null) {
-                        val fixedDownloadUrl = data.downloadUrl.replace("https://localhost", "http://10.0.2.2:8081")
-                        
-                        val apkFile = File(context.cacheDir, data.fileName)
-                        
-                        java.net.URL(fixedDownloadUrl).openStream().use { input ->
-                            apkFile.outputStream().use { output ->
-                                input.copyTo(output)
-                            }
-                        }
-                        withContext(Dispatchers.Main) {
-                            onSuccess(apkFile.absolutePath)
-                        }
-                    } else {
-                        withContext(Dispatchers.Main) {
-                            onFailure(ErrorMsg(type = ErrorType.AAB_EXTRACT_FAILURE))
-                        }
-                    }
+        val signingKey = withContext(Dispatchers.IO) {
+            runCatching {
+                if (formData.useDebugKeystore) {
+                    DebugSigningKey.create()
                 } else {
-                    withContext(Dispatchers.Main) {
-                        onFailure(ErrorMsg(type = ErrorType.AAB_EXTRACT_FAILURE))
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                withContext(Dispatchers.Main) {
-                    onFailure(ErrorMsg(type = ErrorType.AAB_EXTRACT_FAILURE))
+                    val keystore = formData.keystore
+                    val keystoreInput = readInputFile(
+                        pathOrUri = keystore.path,
+                        takePersistablePermission = true
+                    )
+                    KeystoreReader.readKey(
+                        keystoreBytes = keystoreInput.bytes,
+                        storePassword = keystore.password,
+                        alias = keystore.keyAlias,
+                        keyPassword = keystore.keyPassword
+                    )
                 }
             }
+        }.getOrElse { error ->
+            withContext(Dispatchers.Main) {
+                onFailure(
+                    ErrorMsg(
+                        type = ErrorType.SIGN_FAILURE,
+                        detail = error.toReadableDetail()
+                    )
+                )
+            }
+            return
+        }
+
+        val conversionResult = withContext(Dispatchers.Default) {
+            runCatching {
+                LocalAabToApkConverter.convert(
+                    aabBytes = aabInput.bytes,
+                    signingKey = signingKey
+                )
+            }
+        }.getOrElse { error ->
+            withContext(Dispatchers.Main) {
+                onFailure(
+                    ErrorMsg(
+                        type = ErrorType.AAB_EXTRACT_FAILURE,
+                        detail = error.toReadableDetail()
+                    )
+                )
+            }
+            return
+        }
+
+        val outputFile = withContext(Dispatchers.IO) {
+            runCatching {
+                val outputDir = File(context.filesDir, "extracted").apply { mkdirs() }
+                val baseName = sanitizeBaseName(aabInput.displayName)
+                val targetFile = File(outputDir, "$baseName-(universal).apk")
+                targetFile.writeBytes(conversionResult.apkBytes)
+                targetFile
+            }
+        }.getOrElse { error ->
+            withContext(Dispatchers.Main) {
+                onFailure(
+                    ErrorMsg(
+                        type = ErrorType.AAB_EXTRACT_FAILURE,
+                        detail = error.toReadableDetail()
+                    )
+                )
+            }
+            return
+        }
+
+        withContext(Dispatchers.Main) {
+            onSuccess(outputFile.absolutePath)
         }
     }
 
@@ -130,6 +133,15 @@ class AndroidNativeExtractor(
         withContext(Dispatchers.Main) {
             try {
                 val file = File(apkPath)
+                if (!file.isFile) {
+                    onFailure(
+                        ErrorMsg(
+                            type = ErrorType.INSTALL_APK_ERROR,
+                            detail = "APK file not found: $apkPath"
+                        )
+                    )
+                    return@withContext
+                }
                 val uri = FileProvider.getUriForFile(
                     context,
                     "${context.packageName}.fileprovider",
@@ -143,9 +155,95 @@ class AndroidNativeExtractor(
                 context.startActivity(intent)
                 onSuccess()
             } catch (e: Exception) {
-                e.printStackTrace()
-                onFailure(ErrorMsg(type = ErrorType.INSTALL_APK_ERROR))
+                onFailure(
+                    ErrorMsg(
+                        type = ErrorType.INSTALL_APK_ERROR,
+                        detail = e.toReadableDetail()
+                    )
+                )
             }
         }
     }
+
+    private fun readInputFile(
+        pathOrUri: String,
+        takePersistablePermission: Boolean = false
+    ): InputFileData {
+        require(pathOrUri.isNotBlank()) { "File path is empty" }
+        val lower = pathOrUri.lowercase()
+        if (lower.startsWith("content://") || lower.startsWith("file://")) {
+            val uri = Uri.parse(pathOrUri)
+            if (takePersistablePermission && lower.startsWith("content://")) {
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: SecurityException) {
+                }
+            }
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: throw IllegalStateException("Unable to open selected file")
+            val displayName = resolveDisplayName(uri)
+            return InputFileData(bytes = bytes, displayName = displayName)
+        }
+        val file = File(pathOrUri)
+        if (!file.isFile) {
+            throw IllegalStateException("File not found: $pathOrUri")
+        }
+        return InputFileData(bytes = file.readBytes(), displayName = file.name)
+    }
+
+    private fun resolveDisplayName(uri: Uri): String {
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) {
+                    val name = cursor.getString(index)
+                    if (!name.isNullOrBlank()) return name
+                }
+            }
+        }
+        return uri.lastPathSegment
+            ?.substringAfterLast('/')
+            ?.substringAfterLast(':')
+            ?.takeIf { it.isNotBlank() }
+            ?: "extracted.aab"
+    }
+
+    private fun sanitizeBaseName(displayName: String): String {
+        val fileName = displayName
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+        val withoutExt = if (fileName.endsWith(".aab", ignoreCase = true)) {
+            fileName.dropLast(4)
+        } else {
+            fileName.substringBeforeLast('.')
+        }
+        val cleaned = withoutExt.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('_')
+        return cleaned.ifBlank { "extracted" }
+    }
+
+    private fun Throwable.toReadableDetail(): String {
+        val root = generateSequence(this) { it.cause }.last()
+        val primary = message?.trim().orEmpty()
+        val rootMsg = root.message?.trim().orEmpty()
+        return when {
+            rootMsg.isNotEmpty() && rootMsg != primary && primary.isNotEmpty() -> "$primary\n$rootMsg"
+            primary.isNotEmpty() -> primary
+            rootMsg.isNotEmpty() -> rootMsg
+            else -> this::class.simpleName ?: toString()
+        }
+    }
+
+    private data class InputFileData(
+        val bytes: ByteArray,
+        val displayName: String
+    )
 }

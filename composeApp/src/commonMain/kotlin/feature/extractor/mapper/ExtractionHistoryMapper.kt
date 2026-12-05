@@ -2,11 +2,11 @@ package feature.extractor.mapper
 
 import data.local.entity.ExtractionHistoryEntity
 import feature.extractor.model.ExtractionHistoryItem
-import io.github.feliperce.aabtoapk.utils.extractor.ApksExtractor
+import io.github.feliperce.aabtoapk.utils.extractor.ExtractorOption
 
 fun ExtractionHistoryEntity.toDomain(): ExtractionHistoryItem {
-    val option = ApksExtractor.ExtractorOption.entries.firstOrNull { it.name == format }
-        ?: ApksExtractor.ExtractorOption.APKS
+    val option = ExtractorOption.entries.firstOrNull { it.name == format }
+        ?: ExtractorOption.APKS
     return ExtractionHistoryItem(
         id = id ?: 0L,
         aabName = aabName,

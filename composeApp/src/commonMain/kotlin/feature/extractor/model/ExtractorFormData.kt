@@ -1,14 +1,15 @@
 package feature.extractor.model
 
-import feature.extractor.model.Keystore
 import shared.settings.SettingsData
 import ui.components.RadioItem
 
 data class ExtractorFormData(
     val settingsData: SettingsData? = null,
     val keystore: Keystore = Keystore(),
+    val keystoreDisplayName: String = "",
     val useDebugKeystore: Boolean = false,
     val aabPath: String = "",
+    val aabDisplayName: String = "",
     val extractOptions: List<RadioItem> = listOf(),
     val selectedExtractOption: RadioItem
 )

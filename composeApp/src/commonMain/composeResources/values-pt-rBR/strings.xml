@@ -48,7 +48,7 @@
     <string name="cancel">Cancelar</string>
     <string name="open_settings">Abrir configurações</string>
     <string name="drop_aab_hint">Arraste um arquivo .aab aqui ou clique para selecionar</string>
-    <string name="drop_keystore_hint">Arraste um arquivo .keystore / .jks aqui ou clique para selecionar</string>
+    <string name="drop_keystore_hint">Arraste um arquivo .keystore / .jks / .p12 aqui ou clique para selecionar</string>
     <string name="drop_file_active">Solte para selecionar o arquivo</string>
     <string name="output_format">Formato de saída</string>
     <string name="extraction_ready">Pronto para instalar</string>
@@ -96,4 +96,6 @@
     <string name="history_title">Histórico</string>
     <string name="history_empty_title">Nenhuma extração recente</string>
     <string name="history_empty_subtitle">Os pacotes APKS e APK extraídos aparecerão aqui para reinstalação rápida</string>
+    <string name="debug_keystore_builtin_ready">Keystore de debug integrada pronta</string>
+    <string name="android_no_settings_needed">Nenhuma configuração extra é necessária no Android. A extração e a assinatura rodam localmente no seu dispositivo.</string>
 </resources>

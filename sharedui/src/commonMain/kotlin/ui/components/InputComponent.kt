@@ -201,6 +201,7 @@ fun RadioGroup(
 fun FilePickerTextField(
     modifier: Modifier = Modifier,
     initialText: String = "",
+    displayText: String? = null,
     label: String? = null,
     enabled: Boolean = true,
     supportingText: String? = null,
@@ -373,9 +374,10 @@ fun FilePickerTextField(
             }
         }
     } else {
+        val visibleText = if (text.isNotEmpty() && !displayText.isNullOrBlank()) displayText else text
         PickerOutlineTextField(
             modifier = modifier.then(dropModifier),
-            text = if (isDraggingOver && !dropActiveText.isNullOrEmpty()) dropActiveText else text,
+            text = if (isDraggingOver && !dropActiveText.isNullOrEmpty()) dropActiveText else visibleText,
             label = label,
             placeholder = dropHint,
             supportingText = supportingText,

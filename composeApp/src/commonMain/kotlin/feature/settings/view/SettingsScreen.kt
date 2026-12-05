@@ -5,6 +5,7 @@ import aabtoapk.composeapp.generated.resources.aapt2_binary_missing
 import aabtoapk.composeapp.generated.resources.adb_binary_missing
 import aabtoapk.composeapp.generated.resources.adb_dir_path
 import aabtoapk.composeapp.generated.resources.adb_directory
+import aabtoapk.composeapp.generated.resources.android_no_settings_needed
 import aabtoapk.composeapp.generated.resources.android_tools
 import aabtoapk.composeapp.generated.resources.android_tools_subtitle
 import aabtoapk.composeapp.generated.resources.build_tools_dir_path
@@ -360,7 +361,7 @@ fun SettingsContent(
         } else {
             Text(
                 modifier = Modifier.fillMaxWidth(),
-                text = "Android application does not require specific settings like ADB or Build-Tools path. Extraction runs on a remote server.",
+                text = stringResource(Res.string.android_no_settings_needed),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

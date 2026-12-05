@@ -48,7 +48,7 @@
     <string name="cancel">Cancel</string>
     <string name="open_settings">Open settings</string>
     <string name="drop_aab_hint">Drag &amp; drop an .aab file here or click to browse</string>
-    <string name="drop_keystore_hint">Drag &amp; drop a .keystore / .jks file here or click to browse</string>
+    <string name="drop_keystore_hint">Drag &amp; drop a .keystore / .jks / .p12 file here or click to browse</string>
     <string name="drop_file_active">Release to select file</string>
     <string name="output_format">Output format</string>
     <string name="extraction_ready">Ready to install</string>
@@ -96,4 +96,6 @@
     <string name="history_title">History</string>
     <string name="history_empty_title">No recent extractions yet</string>
     <string name="history_empty_subtitle">Extracted APKS and APK packages will appear here for quick reinstall</string>
+    <string name="debug_keystore_builtin_ready">Built-in debug keystore ready</string>
+    <string name="android_no_settings_needed">No extra configuration is needed on Android. Extraction and signing run locally on your device.</string>
 </resources>

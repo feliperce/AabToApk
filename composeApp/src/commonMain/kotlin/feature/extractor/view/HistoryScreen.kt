@@ -83,18 +83,15 @@ import feature.extractor.state.ExtractorIntent
 import feature.extractor.viewmodel.ExtractorViewModel
 import io.github.feliperce.aabtoapk.utils.extractor.AdbDevice
 import io.github.feliperce.aabtoapk.utils.extractor.AdbDeviceState
-import io.github.feliperce.aabtoapk.utils.extractor.ApksExtractor
-import io.github.feliperce.aabtoapk.utils.extractor.ErrorType
+import io.github.feliperce.aabtoapk.utils.extractor.ExtractorOption
 import io.github.feliperce.aabtoapk.utils.extractor.SuccessMsgType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import shared.platform.SettingsPathValidation
 import shared.platform.fileExists
 import shared.platform.formatHistoryTimestamp
 import shared.platform.openDirectoryInFileManager
-import shared.platform.validateSettingsPaths
 import ui.components.ErrorDialog
 import ui.components.PlatformVerticalScrollbar
 import ui.theme.AabToApkTheme
@@ -107,35 +104,11 @@ fun HistoryScreen(
     extractorViewModel: ExtractorViewModel = koinViewModel()
 ) {
     val extractorUiState by extractorViewModel.extractorState.collectAsState()
-    val showErrorDialog = remember { mutableStateOf(false) }
-    var lastHandledErrorId by remember { mutableStateOf(extractorUiState.errorMsg.id) }
     var lastHandledSuccessId by remember { mutableStateOf(extractorUiState.successMsg.id) }
-    var settingsValidation by remember { mutableStateOf<SettingsPathValidation?>(null) }
 
     LaunchedEffect(Unit) {
         extractorViewModel.sendIntent(ExtractorIntent.GetSettingsData)
         extractorViewModel.sendIntent(ExtractorIntent.GetExtractionHistory)
-    }
-
-    LaunchedEffect(extractorUiState.settingsData) {
-        if (shared.platform.isDesktop) {
-            settingsValidation = extractorUiState.settingsData?.let { settings ->
-                withContext(Dispatchers.IO) {
-                    validateSettingsPaths(
-                        adbPath = settings.adbPath,
-                        buildToolsPath = settings.buildToolsPath,
-                        outputPath = settings.outputPath
-                    )
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(extractorUiState.errorMsg.id) {
-        if (extractorUiState.errorMsg.id != lastHandledErrorId) {
-            lastHandledErrorId = extractorUiState.errorMsg.id
-            showErrorDialog.value = extractorUiState.errorMsg.type != ErrorType.NONE
-        }
     }
 
     val successMsg = getSuccessMessage(
@@ -157,7 +130,10 @@ fun HistoryScreen(
     }
 
     ErrorDialog(
-        showDialog = showErrorDialog,
+        visible = extractorUiState.showErrorDialog,
+        onDismiss = {
+            extractorViewModel.sendIntent(ExtractorIntent.SetShowErrorDialog(false))
+        },
         title = getErrorTitle(extractorUiState.errorMsg.type),
         msg = getErrorMessage(extractorUiState.errorMsg.type),
         detail = extractorUiState.errorMsg.detail,
@@ -165,7 +141,7 @@ fun HistoryScreen(
         hideDetailsLabel = stringResource(Res.string.hide_details)
     )
 
-    val needsSettingsConfig = shared.platform.isDesktop && settingsValidation?.isAllValid == false
+    val needsSettingsConfig = shared.platform.isDesktop && extractorUiState.settingsValidation?.isAllValid == false
 
     Box(modifier = Modifier.fillMaxSize()) {
         HistoryContent(
@@ -444,7 +420,7 @@ private fun HistoryItemRow(
     val formattedDate = remember(item.createdAt) {
         formatHistoryTimestamp(item.createdAt)
     }
-    val formatLabel = if (item.format == ApksExtractor.ExtractorOption.APKS) {
+    val formatLabel = if (item.format == ExtractorOption.APKS) {
         stringResource(Res.string.apks)
     } else {
         stringResource(Res.string.universal_apk)
@@ -467,12 +443,77 @@ private fun HistoryItemRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                if (shared.platform.isDesktop) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            modifier = Modifier.weight(1f, fill = false),
+                            text = item.aabName,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                text = formatLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+
+                        if (item.usedDebugKeystore) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Text(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    text = stringResource(Res.string.debug_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        if (!exists) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = semantic.errorContainer
+                            ) {
+                                Text(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    text = stringResource(Res.string.file_missing),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = semantic.onErrorContainer
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = formattedDate,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+
                     Text(
-                        modifier = Modifier.weight(1f, fill = false),
+                        text = item.outputPath,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    Text(
                         text = item.aabName,
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -480,61 +521,59 @@ private fun HistoryItemRow(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            text = formatLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-
-                    if (item.usedDebugKeystore) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Text(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                text = stringResource(Res.string.debug_badge),
+                                text = formatLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
-                    }
 
-                    if (!exists) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = semantic.errorContainer
-                        ) {
-                            Text(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                text = stringResource(Res.string.file_missing),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = semantic.onErrorContainer
-                            )
+                        if (item.usedDebugKeystore) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Text(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    text = stringResource(Res.string.debug_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        if (!exists) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = semantic.errorContainer
+                            ) {
+                                Text(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    text = stringResource(Res.string.file_missing),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = semantic.onErrorContainer
+                                )
+                            }
                         }
                     }
 
                     Text(
-                        text = formattedDate,
-                        style = MaterialTheme.typography.labelSmall,
+                        text = "${item.outputPath.substringAfterLast('/')} · $formattedDate",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-
-                Text(
-                    text = item.outputPath,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
 
             Row(
@@ -627,7 +666,7 @@ private fun HistoryContentPreview() {
                     id = 1L,
                     aabName = "app-release.aab",
                     outputPath = "/home/user/Downloads/AabToApk/app-release.apks",
-                    format = ApksExtractor.ExtractorOption.APKS,
+                    format = ExtractorOption.APKS,
                     usedDebugKeystore = true,
                     createdAt = 1_764_700_000_000L
                 ),
@@ -635,7 +674,7 @@ private fun HistoryContentPreview() {
                     id = 2L,
                     aabName = "app-prod.aab",
                     outputPath = "/home/user/Downloads/AabToApk/app-prod-(universal).apk",
-                    format = ApksExtractor.ExtractorOption.UNIVERSAL_APK,
+                    format = ExtractorOption.UNIVERSAL_APK,
                     usedDebugKeystore = false,
                     createdAt = 1_764_650_000_000L
                 )
@@ -669,7 +708,7 @@ private fun HistoryItemRowPreview() {
                 id = 1L,
                 aabName = "app-release.aab",
                 outputPath = "/home/user/Downloads/AabToApk/app-release.apks",
-                format = ApksExtractor.ExtractorOption.APKS,
+                format = ExtractorOption.APKS,
                 usedDebugKeystore = true,
                 createdAt = 1_764_700_000_000L
             ),
