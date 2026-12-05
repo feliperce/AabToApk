@@ -50,8 +50,9 @@ class LocalAabToApkConverterTest {
         val resources = runTool(File(buildToolsDir, "aapt2").absolutePath, "dump", "resources", outApk.absolutePath)
         assertEquals(0, resources.first, "aapt2 dump resources failed:\n${resources.second}")
 
-        val aligned = runTool(File(buildToolsDir, "zipalign").absolutePath, "-c", "-v", "4", outApk.absolutePath)
+        val aligned = runTool(File(buildToolsDir, "zipalign").absolutePath, "-c", "-v", "-P", "16", "4", outApk.absolutePath)
         assertEquals(0, aligned.first, "zipalign verification failed:\n${aligned.second}")
+        assertTrue(!aligned.second.contains("BAD"), "native libs are not 16KB aligned:\n${aligned.second.lines().filter { "BAD" in it }}")
 
         val verified = runTool(
             File(buildToolsDir, "apksigner").absolutePath,

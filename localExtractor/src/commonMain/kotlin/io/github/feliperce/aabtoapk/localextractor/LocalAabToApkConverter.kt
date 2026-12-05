@@ -23,6 +23,8 @@ data class LocalConversionResult(
 
 object LocalAabToApkConverter {
 
+    private const val NATIVE_LIB_ALIGNMENT = 16384
+
     suspend fun convert(
         aabBytes: ByteArray,
         signingKey: SigningKeyMaterial = DebugSigningKey.create(),
@@ -105,7 +107,7 @@ object LocalAabToApkConverter {
                             crc32 = entry.crc32,
                             compressedBytes = aabBytes,
                             uncompressedSize = entry.uncompressedSize,
-                            alignment = 4096,
+                            alignment = NATIVE_LIB_ALIGNMENT,
                             sourceOffset = entry.dataOffset,
                             sourceLength = entry.compressedSize
                         )
@@ -117,7 +119,7 @@ object LocalAabToApkConverter {
                             crc32 = Crc32.compute(rawSo),
                             compressedBytes = rawSo,
                             uncompressedSize = rawSo.size,
-                            alignment = 4096
+                            alignment = NATIVE_LIB_ALIGNMENT
                         )
                     }
                     writtenEntries++
