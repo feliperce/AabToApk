@@ -1,5 +1,7 @@
 package io.github.feliperce.aabtoapk.platform
 
+import io.github.vinceglb.filekit.PlatformFile
+
 enum class ThemeMode(val key: String) {
     SYSTEM("system"),
     LIGHT("light"),
@@ -12,23 +14,37 @@ enum class ThemeMode(val key: String) {
     }
 }
 
+expect class LocalFileHandle
+
+data class WorkerExtractionResult(
+    val blobUrl: String,
+    val sizeBytes: Long,
+    val durationMs: Long
+)
+
 expect fun loadThemeMode(): ThemeMode
 
 expect fun saveThemeMode(mode: ThemeMode)
 
-expect fun loadHistoryJson(): String?
-
-expect fun saveHistoryJson(json: String)
-
-expect fun clearHistoryStorage()
-
-expect fun copyTextToClipboard(text: String)
-
-expect fun currentEpochMillis(): Long
-
-expect fun formatEpochTime(epochMillis: Long): String
-
 expect fun registerWebFileDropListener(
     onDraggingChanged: (Boolean) -> Unit,
-    onFileDropped: (fileName: String, bytes: ByteArray) -> Unit
+    onFileDropped: (fileName: String, fileSize: Long, handle: LocalFileHandle) -> Unit
 ): () -> Unit
+
+expect suspend fun PlatformFile.toLocalFileHandle(): LocalFileHandle
+
+expect fun startLocalExtractionWorker(
+    aabHandle: LocalFileHandle,
+    keystoreHandle: LocalFileHandle?,
+    isDebugKeystore: Boolean,
+    storePassword: String,
+    alias: String,
+    keyPassword: String,
+    onProgress: (stageName: String, fraction: Float) -> Unit,
+    onSuccess: (WorkerExtractionResult) -> Unit,
+    onError: (String) -> Unit
+): () -> Unit
+
+expect fun triggerBlobDownload(blobUrl: String, fileName: String)
+
+expect fun revokeBlobUrl(blobUrl: String)

@@ -1,46 +1,46 @@
 package io.github.feliperce.aabtoapk.feature.extractor.state
 
-import io.github.feliperce.aabtoapk.feature.extractor.model.AabFileDto
-import io.github.feliperce.aabtoapk.feature.extractor.model.ExtractorResponseDto
-import io.github.feliperce.aabtoapk.feature.extractor.model.KeystoreDto
-import kotlinx.serialization.Serializable
+import io.github.feliperce.aabtoapk.platform.LocalFileHandle
 import ui.handler.DefaultErrorMsg
 
 enum class ExtractionStage {
     IDLE,
-    UPLOADING,
-    EXTRACTING
+    READING,
+    PREPARING_RESOURCES,
+    CONVERTING_FILES,
+    PACKAGING,
+    SIGNING
 }
 
-data class UploadProgress(
-    val bytesSent: Long = 0L,
-    val totalBytes: Long = 0L
-) {
-    val fraction: Float?
-        get() = if (totalBytes > 0L) {
-            (bytesSent.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-        } else {
-            null
-        }
-}
+data class SelectedAabFile(
+    val fileName: String = "",
+    val fileSize: Long = 0L
+)
 
-@Serializable
-data class WebExtractionHistoryItem(
-    val id: String,
+data class KeystoreConfig(
+    val isDebugKeystore: Boolean = true,
+    val fileName: String = "",
+    val password: String = "",
+    val alias: String = "",
+    val keyPassword: String = ""
+)
+
+data class ExtractionResult(
     val fileName: String,
-    val fileType: String,
-    val downloadUrl: String,
-    val debugKeystore: Boolean,
-    val createdAtMillis: Long
+    val blobUrl: String,
+    val sizeBytes: Long,
+    val durationMs: Long,
+    val debugKeystore: Boolean
 )
 
 data class ExtractorUiState(
     val loading: Boolean = false,
     val stage: ExtractionStage = ExtractionStage.IDLE,
-    val uploadProgress: UploadProgress = UploadProgress(),
-    val extractorResponseDto: ExtractorResponseDto? = null,
-    val aabFileDto: AabFileDto = AabFileDto(),
-    val keystore: KeystoreDto = KeystoreDto(),
-    val errorMsg: DefaultErrorMsg? = null,
-    val history: List<WebExtractionHistoryItem> = emptyList()
+    val progress: Float = 0f,
+    val result: ExtractionResult? = null,
+    val aabFile: SelectedAabFile = SelectedAabFile(),
+    val aabFileHandle: LocalFileHandle? = null,
+    val keystore: KeystoreConfig = KeystoreConfig(),
+    val keystoreFileHandle: LocalFileHandle? = null,
+    val errorMsg: DefaultErrorMsg? = null
 )

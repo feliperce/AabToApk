@@ -9,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.ComposeViewport
-import io.github.feliperce.aabtoapk.feature.extractor.data.di.dataModule
 import io.github.feliperce.aabtoapk.feature.extractor.di.extractorModule
 import io.github.feliperce.aabtoapk.feature.extractor.view.ExtractorScreen
 import io.github.feliperce.aabtoapk.platform.ThemeMode
@@ -23,9 +22,7 @@ import ui.theme.AabToApkTheme
 
 fun main() {
     startKoin {
-        modules(
-            listOf(dataModule, extractorModule)
-        )
+        modules(listOf(extractorModule))
     }
 
     ComposeViewport(document.body!!) {

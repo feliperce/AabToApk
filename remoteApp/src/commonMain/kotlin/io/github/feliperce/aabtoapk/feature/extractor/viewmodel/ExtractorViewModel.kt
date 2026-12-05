@@ -2,28 +2,18 @@ package io.github.feliperce.aabtoapk.feature.extractor.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.feliperce.aabtoapk.data.remote.Resource
-import io.github.feliperce.aabtoapk.data.remote.ServerConstants
-import io.github.feliperce.aabtoapk.feature.extractor.mapper.toErrorMsg
-import io.github.feliperce.aabtoapk.feature.extractor.model.AabFileDto
-import io.github.feliperce.aabtoapk.feature.extractor.model.ExtractorResponseDto
-import io.github.feliperce.aabtoapk.feature.extractor.model.KeystoreDto
-import io.github.feliperce.aabtoapk.feature.extractor.repository.ExtractorRepository
+import io.github.feliperce.aabtoapk.feature.extractor.state.ExtractionResult
 import io.github.feliperce.aabtoapk.feature.extractor.state.ExtractionStage
 import io.github.feliperce.aabtoapk.feature.extractor.state.ExtractorIntent
 import io.github.feliperce.aabtoapk.feature.extractor.state.ExtractorUiState
-import io.github.feliperce.aabtoapk.feature.extractor.state.UploadProgress
-import io.github.feliperce.aabtoapk.feature.extractor.state.WebExtractionHistoryItem
-import io.github.feliperce.aabtoapk.platform.clearHistoryStorage
-import io.github.feliperce.aabtoapk.platform.currentEpochMillis
-import io.github.feliperce.aabtoapk.platform.loadHistoryJson
-import io.github.feliperce.aabtoapk.platform.saveHistoryJson
-import io.github.feliperce.aabtoapk.utils.format.convertMegaByteToBytesLong
+import io.github.feliperce.aabtoapk.feature.extractor.state.KeystoreConfig
+import io.github.feliperce.aabtoapk.feature.extractor.state.SelectedAabFile
+import io.github.feliperce.aabtoapk.platform.LocalFileHandle
+import io.github.feliperce.aabtoapk.platform.revokeBlobUrl
+import io.github.feliperce.aabtoapk.platform.startLocalExtractionWorker
+import io.github.feliperce.aabtoapk.platform.toLocalFileHandle
 import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,27 +23,27 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import ui.handler.DefaultErrorMsg
 import ui.handler.DefaultErrorType
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 
-class ExtractorViewModel(
-    private val extractorRepository: ExtractorRepository
-) : ViewModel() {
+class ExtractorViewModel : ViewModel() {
 
     private val intentChannel = Channel<ExtractorIntent>(Channel.UNLIMITED)
 
-    private val _extractorState = MutableStateFlow(ExtractorUiState(loading = false))
+    private val _extractorState = MutableStateFlow(ExtractorUiState())
     val extractorState: StateFlow<ExtractorUiState> = _extractorState.asStateFlow()
 
-    private val json = Json { ignoreUnknownKeys = true }
-    private var uploadJob: Job? = null
+    private var cancelWorker: (() -> Unit)? = null
 
     init {
         handleIntents()
-        loadHistory()
+    }
+
+    override fun onCleared() {
+        cancelWorker?.invoke()
+        cancelWorker = null
+        _extractorState.value.result?.blobUrl?.let(::revokeBlobUrl)
+        super.onCleared()
     }
 
     fun sendIntent(intent: ExtractorIntent) {
@@ -67,54 +57,34 @@ class ExtractorViewModel(
             .consumeAsFlow()
             .onEach { intent ->
                 when (intent) {
-                    is ExtractorIntent.UploadAndExtract -> {
-                        uploadAndExtract(
-                            keystoreDto = intent.keystoreDto,
-                            aabFileDto = intent.aabFileDto
-                        )
-                    }
+                    is ExtractorIntent.ExtractApk -> extractApk()
                     is ExtractorIntent.UpdateKeystoreDebug -> {
                         updateState {
-                            it.copy(
-                                keystore = it.keystore.copy(
-                                    isDebugKeystore = intent.isDebugKeystore
-                                )
-                            )
-                        }
-                    }
-                    is ExtractorIntent.UpdateExtractorOption -> {
-                        updateState {
-                            it.copy(
-                                aabFileDto = it.aabFileDto.copy(
-                                    extractorOption = intent.extractorOption
-                                )
-                            )
+                            it.copy(keystore = it.keystore.copy(isDebugKeystore = intent.isDebugKeystore))
                         }
                     }
                     is ExtractorIntent.UpdateAabFile -> {
                         viewModelScope.launch {
                             val file = intent.file
-                            val fileBytes = file.readBytes()
-                            val fileName = file.name
-                            val fileSize = file.size().takeIf { it > 0 } ?: fileBytes.size.toLong()
+                            val handle = file.toLocalFileHandle()
                             updateState {
                                 it.copy(
-                                    aabFileDto = it.aabFileDto.copy(
-                                        aabByteArray = fileBytes,
-                                        fileName = fileName,
-                                        fileSize = fileSize
+                                    aabFileHandle = handle,
+                                    aabFile = SelectedAabFile(
+                                        fileName = file.name,
+                                        fileSize = file.size()
                                     )
                                 )
                             }
                         }
                     }
-                    is ExtractorIntent.UpdateAabFileBytes -> {
+                    is ExtractorIntent.UpdateAabFileHandle -> {
                         updateState {
                             it.copy(
-                                aabFileDto = it.aabFileDto.copy(
-                                    aabByteArray = intent.bytes,
+                                aabFileHandle = intent.handle,
+                                aabFile = SelectedAabFile(
                                     fileName = intent.fileName,
-                                    fileSize = intent.bytes.size.toLong()
+                                    fileSize = intent.fileSize
                                 )
                             )
                         }
@@ -122,88 +92,58 @@ class ExtractorViewModel(
                     is ExtractorIntent.ClearAabFile -> {
                         updateState {
                             it.copy(
-                                aabFileDto = AabFileDto(
-                                    extractorOption = it.aabFileDto.extractorOption
-                                )
+                                aabFileHandle = null,
+                                aabFile = SelectedAabFile()
                             )
                         }
                     }
                     is ExtractorIntent.UpdateKeystoreFile -> {
                         viewModelScope.launch {
                             val file = intent.file
-                            val fileName = file.name
-                            val keystoreBytes = file.readBytes()
+                            val handle = file.toLocalFileHandle()
                             updateState {
                                 it.copy(
-                                    keystore = it.keystore.copy(
-                                        keystoreFileName = fileName,
-                                        keystoreByteArray = keystoreBytes
-                                    )
+                                    keystoreFileHandle = handle,
+                                    keystore = it.keystore.copy(fileName = file.name)
                                 )
                             }
                         }
                     }
-                    is ExtractorIntent.UpdateKeystoreFileBytes -> {
+                    is ExtractorIntent.UpdateKeystoreFileHandle -> {
                         updateState {
                             it.copy(
-                                keystore = it.keystore.copy(
-                                    keystoreFileName = intent.fileName,
-                                    keystoreByteArray = intent.bytes
-                                )
+                                keystoreFileHandle = intent.handle,
+                                keystore = it.keystore.copy(fileName = intent.fileName)
                             )
                         }
                     }
                     is ExtractorIntent.ClearKeystoreFile -> {
                         updateState {
                             it.copy(
-                                keystore = it.keystore.copy(
-                                    keystoreFileName = "",
-                                    keystoreByteArray = byteArrayOf()
-                                )
+                                keystoreFileHandle = null,
+                                keystore = it.keystore.copy(fileName = "")
                             )
                         }
                     }
                     is ExtractorIntent.UpdateKeystorePassword -> {
                         updateState {
-                            it.copy(
-                                keystore = it.keystore.copy(
-                                    password = intent.password
-                                )
-                            )
+                            it.copy(keystore = it.keystore.copy(password = intent.password))
                         }
                     }
                     is ExtractorIntent.UpdateKeystoreAlias -> {
                         updateState {
-                            it.copy(
-                                keystore = it.keystore.copy(
-                                    alias = intent.alias
-                                )
-                            )
+                            it.copy(keystore = it.keystore.copy(alias = intent.alias))
                         }
                     }
                     is ExtractorIntent.UpdateKeystoreKeyPassword -> {
                         updateState {
-                            it.copy(
-                                keystore = it.keystore.copy(
-                                    keyPassword = intent.keyPassword
-                                )
-                            )
+                            it.copy(keystore = it.keystore.copy(keyPassword = intent.keyPassword))
                         }
                     }
-                    is ExtractorIntent.CancelExtraction -> {
-                        cancelExtraction()
-                    }
-                    is ExtractorIntent.ResetExtractorResponse -> {
-                        updateState { it.copy(extractorResponseDto = null) }
-                    }
-                    is ExtractorIntent.LoadHistory -> {
-                        loadHistory()
-                    }
-                    is ExtractorIntent.RemoveHistoryItem -> {
-                        removeHistoryItem(intent.id)
-                    }
-                    is ExtractorIntent.ClearHistory -> {
-                        clearHistory()
+                    is ExtractorIntent.CancelExtraction -> cancelExtraction()
+                    is ExtractorIntent.DismissResult -> {
+                        _extractorState.value.result?.blobUrl?.let(::revokeBlobUrl)
+                        updateState { it.copy(result = null) }
                     }
                 }
             }.launchIn(viewModelScope)
@@ -214,214 +154,122 @@ class ExtractorViewModel(
     }
 
     private fun cancelExtraction() {
-        uploadJob?.cancel()
-        uploadJob = null
+        cancelWorker?.invoke()
+        cancelWorker = null
         updateState {
             it.copy(
                 loading = false,
                 stage = ExtractionStage.IDLE,
-                uploadProgress = UploadProgress()
+                progress = 0f
             )
         }
     }
 
-    private fun uploadAndExtract(
-        keystoreDto: KeystoreDto,
-        aabFileDto: AabFileDto
-    ) {
-        if (!validateAabForm(aabFileDto) || !validateKeystoreForm(keystoreDto)) {
+    private fun extractApk() {
+        val state = _extractorState.value
+        val aabHandle = state.aabFileHandle
+        val keystoreHandle = state.keystoreFileHandle
+
+        if (!validateForm(state.aabFile, aabHandle, state.keystore, keystoreHandle)) {
             return
         }
+        val requiredAabHandle = aabHandle ?: return
 
-        uploadJob?.cancel()
+        cancelWorker?.invoke()
+        cancelWorker = null
+        state.result?.blobUrl?.let(::revokeBlobUrl)
+
         updateState {
             it.copy(
                 loading = true,
-                stage = ExtractionStage.UPLOADING,
-                uploadProgress = UploadProgress(
-                    bytesSent = 0L,
-                    totalBytes = aabFileDto.fileSize
-                ),
-                extractorResponseDto = null
+                stage = ExtractionStage.READING,
+                progress = 0.02f,
+                result = null
             )
         }
 
-        uploadJob = viewModelScope.launch {
-            try {
-                extractorRepository.uploadAndExtract(
-                    keystoreDto = keystoreDto,
-                    aabFileDto = aabFileDto,
-                    onProgress = { bytesSent, totalBytes ->
-                        val effectiveTotal = totalBytes?.takeIf { it > 0L } ?: aabFileDto.fileSize
-                        val nextStage = if (effectiveTotal > 0L && bytesSent >= effectiveTotal) {
-                            ExtractionStage.EXTRACTING
-                        } else {
-                            ExtractionStage.UPLOADING
-                        }
-                        updateState {
-                            it.copy(
-                                stage = nextStage,
-                                uploadProgress = UploadProgress(
-                                    bytesSent = bytesSent.coerceAtMost(effectiveTotal.coerceAtLeast(bytesSent)),
-                                    totalBytes = effectiveTotal
-                                )
-                            )
-                        }
-                    }
-                ).collect { res ->
-                    when (res) {
-                        is Resource.Success -> {
-                            val response = res.data
-                            updateState {
-                                it.copy(
-                                    loading = false,
-                                    stage = ExtractionStage.IDLE,
-                                    uploadProgress = UploadProgress(),
-                                    extractorResponseDto = response
-                                )
-                            }
-                            if (response != null) {
-                                addToHistory(response)
-                            }
-                        }
-                        is Resource.Error -> {
-                            updateState {
-                                it.copy(
-                                    loading = false,
-                                    stage = ExtractionStage.IDLE,
-                                    uploadProgress = UploadProgress(),
-                                    errorMsg = res.error?.toErrorMsg() ?: DefaultErrorMsg(
-                                        type = DefaultErrorType.GENERIC
-                                    )
-                                )
-                            }
-                        }
-                        is Resource.Loading -> {
-                            if (!res.isLoading) {
-                                updateState {
-                                    it.copy(
-                                        loading = false,
-                                        stage = ExtractionStage.IDLE
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            }
-        }
-    }
+        val baseName = state.aabFile.fileName.substringBeforeLast(".").ifBlank { "extracted" }
+        val outFileName = "$baseName-(universal).apk"
 
-    @OptIn(ExperimentalUuidApi::class)
-    private fun addToHistory(response: ExtractorResponseDto) {
-        val item = WebExtractionHistoryItem(
-            id = Uuid.random().toHexString(),
-            fileName = response.fileName,
-            fileType = response.fileType,
-            downloadUrl = response.downloadUrl,
-            debugKeystore = response.debugKeystore,
-            createdAtMillis = currentEpochMillis()
+        cancelWorker = startLocalExtractionWorker(
+            aabHandle = requiredAabHandle,
+            keystoreHandle = if (state.keystore.isDebugKeystore) null else keystoreHandle,
+            isDebugKeystore = state.keystore.isDebugKeystore,
+            storePassword = state.keystore.password,
+            alias = state.keystore.alias,
+            keyPassword = state.keystore.keyPassword,
+            onProgress = { stageName, fraction ->
+                val mappedStage = when (stageName) {
+                    "CONVERTING_RESOURCES" -> ExtractionStage.PREPARING_RESOURCES
+                    "CONVERTING_XML" -> ExtractionStage.CONVERTING_FILES
+                    "PACKAGING_APK" -> ExtractionStage.PACKAGING
+                    "SIGNING_APK" -> ExtractionStage.SIGNING
+                    else -> ExtractionStage.READING
+                }
+                updateState {
+                    it.copy(
+                        stage = mappedStage,
+                        progress = fraction
+                    )
+                }
+            },
+            onSuccess = { workerResult ->
+                cancelWorker = null
+                updateState {
+                    it.copy(
+                        loading = false,
+                        stage = ExtractionStage.IDLE,
+                        progress = 0f,
+                        result = ExtractionResult(
+                            fileName = outFileName,
+                            blobUrl = workerResult.blobUrl,
+                            sizeBytes = workerResult.sizeBytes,
+                            durationMs = workerResult.durationMs,
+                            debugKeystore = state.keystore.isDebugKeystore
+                        )
+                    )
+                }
+            },
+            onError = { message ->
+                cancelWorker = null
+                updateState {
+                    it.copy(
+                        loading = false,
+                        stage = ExtractionStage.IDLE,
+                        progress = 0f,
+                        errorMsg = DefaultErrorMsg(
+                            type = DefaultErrorType.GENERIC,
+                            detail = message
+                        )
+                    )
+                }
+            }
         )
-        val updated = (listOf(item) + _extractorState.value.history).take(20)
-        updateState { it.copy(history = updated) }
-        persistHistory(updated)
     }
 
-    private fun loadHistory() {
-        val raw = loadHistoryJson() ?: return
-        val parsed = runCatching {
-            json.decodeFromString<List<WebExtractionHistoryItem>>(raw)
-        }.getOrDefault(emptyList())
-        updateState { it.copy(history = parsed) }
-    }
-
-    private fun removeHistoryItem(id: String) {
-        val updated = _extractorState.value.history.filterNot { it.id == id }
-        updateState { it.copy(history = updated) }
-        if (updated.isEmpty()) {
-            clearHistoryStorage()
-        } else {
-            persistHistory(updated)
+    private fun validateForm(
+        aabFile: SelectedAabFile,
+        aabHandle: LocalFileHandle?,
+        keystore: KeystoreConfig,
+        keystoreHandle: LocalFileHandle?
+    ): Boolean {
+        if (aabHandle == null || aabFile.fileName.isBlank()) {
+            updateState { it.copy(errorMsg = DefaultErrorMsg(type = DefaultErrorType.AAB_FILE)) }
+            return false
         }
-    }
+        if (keystore.isDebugKeystore) return true
 
-    private fun clearHistory() {
-        updateState { it.copy(history = emptyList()) }
-        clearHistoryStorage()
-    }
-
-    private fun persistHistory(items: List<WebExtractionHistoryItem>) {
-        try {
-            saveHistoryJson(json.encodeToString(items))
-        } catch (_: Throwable) {
+        val errorType = when {
+            keystoreHandle == null || keystore.fileName.isBlank() -> DefaultErrorType.KEYSTORE_FILE
+            keystore.password.isEmpty() -> DefaultErrorType.KEYSTORE_PASSWORD
+            keystore.alias.isEmpty() -> DefaultErrorType.KEYSTORE_KEY_ALIAS
+            keystore.keyPassword.isEmpty() -> DefaultErrorType.KEYSTORE_KEY_PASSWORD
+            else -> null
         }
-    }
-
-    private fun validateKeystoreForm(keystoreDto: KeystoreDto): Boolean {
-        return with(keystoreDto) {
-            if (isDebugKeystore) {
-                true
-            } else {
-                when {
-                    password.isEmpty() -> {
-                        updateState {
-                            it.copy(
-                                errorMsg = DefaultErrorMsg(type = DefaultErrorType.KEYSTORE_PASSWORD)
-                            )
-                        }
-                        false
-                    }
-                    alias.isEmpty() -> {
-                        updateState {
-                            it.copy(
-                                errorMsg = DefaultErrorMsg(type = DefaultErrorType.KEYSTORE_KEY_ALIAS)
-                            )
-                        }
-                        false
-                    }
-                    keyPassword.isEmpty() -> {
-                        updateState {
-                            it.copy(
-                                errorMsg = DefaultErrorMsg(type = DefaultErrorType.KEYSTORE_KEY_PASSWORD)
-                            )
-                        }
-                        false
-                    }
-                    keystoreByteArray.isEmpty() -> {
-                        updateState {
-                            it.copy(
-                                errorMsg = DefaultErrorMsg(type = DefaultErrorType.KEYSTORE_FILE)
-                            )
-                        }
-                        false
-                    }
-                    else -> true
-                }
-            }
+        if (errorType != null) {
+            updateState { it.copy(errorMsg = DefaultErrorMsg(type = errorType)) }
+            return false
         }
-    }
-
-    private fun validateAabForm(aabFileDto: AabFileDto): Boolean {
-        return with(aabFileDto) {
-            if (aabByteArray.isEmpty() || this.fileName.isEmpty()) {
-                updateState {
-                    it.copy(
-                        errorMsg = DefaultErrorMsg(type = DefaultErrorType.AAB_FILE)
-                    )
-                }
-                false
-            } else if (this.fileSize > ServerConstants.MAX_AAB_UPLOAD_MB.convertMegaByteToBytesLong()) {
-                updateState {
-                    it.copy(
-                        errorMsg = DefaultErrorMsg(type = DefaultErrorType.MAX_FILE_SIZE)
-                    )
-                }
-                false
-            } else {
-                true
-            }
-        }
+        return true
     }
 }

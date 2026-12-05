@@ -3,7 +3,6 @@ package io.github.feliperce.aabtoapk.feature.extractor.view
 import aabtoapk.remoteapp.generated.resources.Res
 import aabtoapk.remoteapp.generated.resources.aab
 import aabtoapk.remoteapp.generated.resources.alias
-import aabtoapk.remoteapp.generated.resources.apks
 import aabtoapk.remoteapp.generated.resources.clear_file
 import aabtoapk.remoteapp.generated.resources.drop_aab_subtitle
 import aabtoapk.remoteapp.generated.resources.drop_aab_title
@@ -15,31 +14,26 @@ import aabtoapk.remoteapp.generated.resources.enter_keystore_key_alias
 import aabtoapk.remoteapp.generated.resources.enter_keystore_key_password
 import aabtoapk.remoteapp.generated.resources.enter_keystore_password
 import aabtoapk.remoteapp.generated.resources.error_title
+import aabtoapk.remoteapp.generated.resources.extract_apk
 import aabtoapk.remoteapp.generated.resources.file_dropped_aab
 import aabtoapk.remoteapp.generated.resources.file_dropped_keystore
-import aabtoapk.remoteapp.generated.resources.file_size_summary
-import aabtoapk.remoteapp.generated.resources.file_too_large_inline
 import aabtoapk.remoteapp.generated.resources.generic_error
 import aabtoapk.remoteapp.generated.resources.hide_details
 import aabtoapk.remoteapp.generated.resources.hide_password
 import aabtoapk.remoteapp.generated.resources.hint_complete_keystore
-import aabtoapk.remoteapp.generated.resources.hint_file_too_large
 import aabtoapk.remoteapp.generated.resources.hint_select_aab
 import aabtoapk.remoteapp.generated.resources.key_password
 import aabtoapk.remoteapp.generated.resources.keystore
 import aabtoapk.remoteapp.generated.resources.keystore_password
 import aabtoapk.remoteapp.generated.resources.keystore_path
-import aabtoapk.remoteapp.generated.resources.link_copied
-import aabtoapk.remoteapp.generated.resources.max_file_size
 import aabtoapk.remoteapp.generated.resources.output_format
+import aabtoapk.remoteapp.generated.resources.output_format_info
 import aabtoapk.remoteapp.generated.resources.ready_custom_hint
 import aabtoapk.remoteapp.generated.resources.ready_debug_hint
 import aabtoapk.remoteapp.generated.resources.show_details
 import aabtoapk.remoteapp.generated.resources.show_password
 import aabtoapk.remoteapp.generated.resources.signing_label
-import aabtoapk.remoteapp.generated.resources.universal_apk
 import aabtoapk.remoteapp.generated.resources.unsupported_dropped_file
-import aabtoapk.remoteapp.generated.resources.upload_and_extract
 import aabtoapk.remoteapp.generated.resources.use_debug_keystore
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -75,13 +69,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CloudUpload
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -121,21 +115,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.github.feliperce.aabtoapk.data.remote.ServerConstants
-import io.github.feliperce.aabtoapk.feature.extractor.model.AabFileDto
-import io.github.feliperce.aabtoapk.feature.extractor.model.ExtractorOption
-import io.github.feliperce.aabtoapk.feature.extractor.model.ExtractorResponseDto
-import io.github.feliperce.aabtoapk.feature.extractor.model.KeystoreDto
+import io.github.feliperce.aabtoapk.feature.extractor.state.ExtractionResult
 import io.github.feliperce.aabtoapk.feature.extractor.state.ExtractionStage
 import io.github.feliperce.aabtoapk.feature.extractor.state.ExtractorIntent
-import io.github.feliperce.aabtoapk.feature.extractor.state.UploadProgress
-import io.github.feliperce.aabtoapk.feature.extractor.state.WebExtractionHistoryItem
+import io.github.feliperce.aabtoapk.feature.extractor.state.KeystoreConfig
+import io.github.feliperce.aabtoapk.feature.extractor.state.SelectedAabFile
 import io.github.feliperce.aabtoapk.feature.extractor.util.formatFileSize
 import io.github.feliperce.aabtoapk.feature.extractor.viewmodel.ExtractorViewModel
 import io.github.feliperce.aabtoapk.platform.ThemeMode
-import io.github.feliperce.aabtoapk.platform.copyTextToClipboard
 import io.github.feliperce.aabtoapk.platform.registerWebFileDropListener
-import io.github.feliperce.aabtoapk.utils.format.convertMegaByteToBytesLong
+import io.github.feliperce.aabtoapk.platform.triggerBlobDownload
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import kotlinx.coroutines.launch
@@ -143,8 +132,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import ui.components.ErrorDialog
 import ui.components.PlatformVerticalScrollbar
-import ui.components.RadioGroup
-import ui.components.RadioItem
 import ui.components.aabInputType
 import ui.components.createDialogSettings
 import ui.components.keystoreInputType
@@ -165,31 +152,7 @@ fun ExtractorScreen(
 
     val showErrorDialog = remember { mutableStateOf(false) }
     var isWindowDragging by remember { mutableStateOf(false) }
-    var qrTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
 
-    val apksLabel = stringResource(Res.string.apks)
-    val universalApkLabel = stringResource(Res.string.universal_apk)
-    val extractOptions = remember(apksLabel, universalApkLabel) {
-        listOf(
-            RadioItem(
-                id = ExtractorOption.APKS.id,
-                text = apksLabel,
-                data = ExtractorOption.APKS,
-                isSelected = true
-            ),
-            RadioItem(
-                id = ExtractorOption.APK.id,
-                text = universalApkLabel,
-                data = ExtractorOption.APK
-            )
-        )
-    }
-
-    val selectedOption = extractOptions.firstOrNull {
-        it.data == uiState.aabFileDto.extractorOption
-    } ?: extractOptions[0]
-
-    val linkCopiedMsg = stringResource(Res.string.link_copied)
     val aabDroppedTemplate = stringResource(Res.string.file_dropped_aab, "%s")
     val keystoreDroppedTemplate = stringResource(Res.string.file_dropped_keystore, "%s")
     val unsupportedDroppedMsg = stringResource(Res.string.unsupported_dropped_file)
@@ -197,12 +160,12 @@ fun ExtractorScreen(
     DisposableEffect(Unit) {
         val cleanup = registerWebFileDropListener(
             onDraggingChanged = { dragging -> isWindowDragging = dragging },
-            onFileDropped = { fileName, bytes ->
+            onFileDropped = { fileName, fileSize, handle ->
                 val lower = fileName.lowercase()
                 when {
                     lower.endsWith(".aab") -> {
                         extractorViewModel.sendIntent(
-                            ExtractorIntent.UpdateAabFileBytes(fileName, bytes)
+                            ExtractorIntent.UpdateAabFileHandle(fileName, fileSize, handle)
                         )
                         scope.launch {
                             snackbarHostState.showSnackbar(
@@ -211,12 +174,15 @@ fun ExtractorScreen(
                             )
                         }
                     }
-                    lower.endsWith(".keystore") || lower.endsWith(".jks") -> {
+                    lower.endsWith(".keystore") ||
+                        lower.endsWith(".jks") ||
+                        lower.endsWith(".p12") ||
+                        lower.endsWith(".pfx") -> {
                         extractorViewModel.sendIntent(
                             ExtractorIntent.UpdateKeystoreDebug(isDebugKeystore = false)
                         )
                         extractorViewModel.sendIntent(
-                            ExtractorIntent.UpdateKeystoreFileBytes(fileName, bytes)
+                            ExtractorIntent.UpdateKeystoreFileHandle(fileName, handle)
                         )
                         scope.launch {
                             snackbarHostState.showSnackbar(
@@ -254,7 +220,6 @@ fun ExtractorScreen(
         DefaultErrorType.KEYSTORE_KEY_PASSWORD -> stringResource(Res.string.enter_keystore_key_password)
         DefaultErrorType.KEYSTORE_FILE -> stringResource(Res.string.enter_keystore_file)
         DefaultErrorType.AAB_FILE -> stringResource(Res.string.enter_aab_file)
-        DefaultErrorType.MAX_FILE_SIZE -> stringResource(Res.string.max_file_size, ServerConstants.MAX_AAB_UPLOAD_MB)
         else -> ""
     }
 
@@ -266,33 +231,6 @@ fun ExtractorScreen(
         showDetailsLabel = stringResource(Res.string.show_details),
         hideDetailsLabel = stringResource(Res.string.hide_details)
     )
-
-    qrTarget?.let { (fileName, url) ->
-        QrDownloadDialog(
-            fileName = fileName,
-            downloadUrl = url,
-            onCopyLink = {
-                copyTextToClipboard(url)
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        message = linkCopiedMsg,
-                        duration = SnackbarDuration.Short
-                    )
-                }
-            },
-            onDismiss = { qrTarget = null }
-        )
-    }
-
-    val copyDownloadLink: (String) -> Unit = { url ->
-        copyTextToClipboard(url)
-        scope.launch {
-            snackbarHostState.showSnackbar(
-                message = linkCopiedMsg,
-                duration = SnackbarDuration.Short
-            )
-        }
-    }
 
     val openDesktopReleases: () -> Unit = {
         uriHandler.openUri(desktopReleasesUrl())
@@ -324,21 +262,15 @@ fun ExtractorScreen(
                         .verticalScroll(scrollState),
                     isLoading = uiState.loading,
                     stage = uiState.stage,
-                    uploadProgress = uiState.uploadProgress,
-                    aabFileDto = uiState.aabFileDto,
-                    keystoreDto = uiState.keystore,
-                    extractOptions = extractOptions,
-                    selectedOption = selectedOption,
-                    extractorResponseDto = uiState.extractorResponseDto,
-                    history = uiState.history,
+                    progress = uiState.progress,
+                    result = uiState.result,
+                    aabFile = uiState.aabFile,
+                    hasAabHandle = uiState.aabFileHandle != null,
+                    keystore = uiState.keystore,
+                    hasKeystoreHandle = uiState.keystoreFileHandle != null,
                     onDebugKeystoreChecked = { checked ->
                         extractorViewModel.sendIntent(
                             ExtractorIntent.UpdateKeystoreDebug(isDebugKeystore = checked)
-                        )
-                    },
-                    onItemSelected = { item ->
-                        extractorViewModel.sendIntent(
-                            ExtractorIntent.UpdateExtractorOption(item.data as ExtractorOption)
                         )
                     },
                     onAabFileResult = { file ->
@@ -362,28 +294,17 @@ fun ExtractorScreen(
                     onKeyPasswordFieldChange = { value ->
                         extractorViewModel.sendIntent(ExtractorIntent.UpdateKeystoreKeyPassword(value))
                     },
-                    onUploadButtonClick = {
-                        extractorViewModel.sendIntent(
-                            ExtractorIntent.UploadAndExtract(
-                                keystoreDto = uiState.keystore,
-                                aabFileDto = uiState.aabFileDto
-                            )
-                        )
+                    onExtractClick = {
+                        extractorViewModel.sendIntent(ExtractorIntent.ExtractApk)
                     },
                     onCancelClick = {
                         extractorViewModel.sendIntent(ExtractorIntent.CancelExtraction)
                     },
-                    onDownloadUrl = { url -> uriHandler.openUri(url) },
-                    onCopyLink = copyDownloadLink,
-                    onShowQr = { fileName, url -> qrTarget = fileName to url },
+                    onDownloadResult = { result ->
+                        triggerBlobDownload(result.blobUrl, result.fileName)
+                    },
                     onDismissResult = {
-                        extractorViewModel.sendIntent(ExtractorIntent.ResetExtractorResponse)
-                    },
-                    onRemoveHistoryItem = { id ->
-                        extractorViewModel.sendIntent(ExtractorIntent.RemoveHistoryItem(id))
-                    },
-                    onClearHistory = {
-                        extractorViewModel.sendIntent(ExtractorIntent.ClearHistory)
+                        extractorViewModel.sendIntent(ExtractorIntent.DismissResult)
                     },
                     onDesktopAppClick = openDesktopReleases
                 )
@@ -413,15 +334,13 @@ fun ExtractorContent(
     modifier: Modifier = Modifier,
     isLoading: Boolean,
     stage: ExtractionStage = ExtractionStage.IDLE,
-    uploadProgress: UploadProgress = UploadProgress(),
-    aabFileDto: AabFileDto = AabFileDto(),
-    keystoreDto: KeystoreDto = KeystoreDto(),
-    extractOptions: List<RadioItem>,
-    selectedOption: RadioItem,
-    extractorResponseDto: ExtractorResponseDto? = null,
-    history: List<WebExtractionHistoryItem> = emptyList(),
+    progress: Float = 0f,
+    result: ExtractionResult? = null,
+    aabFile: SelectedAabFile = SelectedAabFile(),
+    hasAabHandle: Boolean = false,
+    keystore: KeystoreConfig = KeystoreConfig(),
+    hasKeystoreHandle: Boolean = false,
     onDebugKeystoreChecked: (Boolean) -> Unit,
-    onItemSelected: (RadioItem) -> Unit,
     onAabFileResult: (PlatformFile) -> Unit,
     onClearAabFile: () -> Unit = {},
     onKeystoreFileResult: (PlatformFile) -> Unit,
@@ -429,14 +348,10 @@ fun ExtractorContent(
     onPasswordFieldChange: (String) -> Unit,
     onAliasFieldChange: (String) -> Unit,
     onKeyPasswordFieldChange: (String) -> Unit,
-    onUploadButtonClick: () -> Unit,
+    onExtractClick: () -> Unit,
     onCancelClick: () -> Unit = {},
-    onDownloadUrl: (String) -> Unit = {},
-    onCopyLink: (String) -> Unit = {},
-    onShowQr: (fileName: String, url: String) -> Unit = { _, _ -> },
+    onDownloadResult: (ExtractionResult) -> Unit = {},
     onDismissResult: () -> Unit = {},
-    onRemoveHistoryItem: (String) -> Unit = {},
-    onClearHistory: () -> Unit = {},
     onDesktopAppClick: () -> Unit = {}
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -476,17 +391,15 @@ fun ExtractorContent(
                 )
 
                 AnimatedVisibility(
-                    visible = extractorResponseDto != null,
+                    visible = result != null,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
-                    extractorResponseDto?.let { response ->
+                    result?.let { readyResult ->
                         WebResultCard(
                             modifier = Modifier.widthIn(max = 760.dp),
-                            response = response,
-                            onDownloadClick = { onDownloadUrl(response.downloadUrl) },
-                            onCopyLinkClick = { onCopyLink(response.downloadUrl) },
-                            onShowQrClick = { onShowQr(response.fileName, response.downloadUrl) },
+                            result = readyResult,
+                            onDownloadClick = { onDownloadResult(readyResult) },
                             onDismissClick = onDismissResult
                         )
                     }
@@ -496,13 +409,12 @@ fun ExtractorContent(
                     modifier = Modifier.widthIn(max = 760.dp),
                     isLoading = isLoading,
                     stage = stage,
-                    uploadProgress = uploadProgress,
-                    aabFileDto = aabFileDto,
-                    keystoreDto = keystoreDto,
-                    extractOptions = extractOptions,
-                    selectedOption = selectedOption,
+                    progress = progress,
+                    aabFile = aabFile,
+                    hasAabHandle = hasAabHandle,
+                    keystore = keystore,
+                    hasKeystoreHandle = hasKeystoreHandle,
                     onDebugKeystoreChecked = onDebugKeystoreChecked,
-                    onItemSelected = onItemSelected,
                     onAabFileResult = onAabFileResult,
                     onClearAabFile = onClearAabFile,
                     onKeystoreFileResult = onKeystoreFileResult,
@@ -510,25 +422,9 @@ fun ExtractorContent(
                     onPasswordFieldChange = onPasswordFieldChange,
                     onAliasFieldChange = onAliasFieldChange,
                     onKeyPasswordFieldChange = onKeyPasswordFieldChange,
-                    onUploadButtonClick = onUploadButtonClick,
+                    onExtractClick = onExtractClick,
                     onCancelClick = onCancelClick
                 )
-
-                AnimatedVisibility(
-                    visible = history.isNotEmpty(),
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    WebHistoryCard(
-                        modifier = Modifier.widthIn(max = 760.dp),
-                        items = history,
-                        onDownloadItem = { item -> onDownloadUrl(item.downloadUrl) },
-                        onCopyItemLink = { item -> onCopyLink(item.downloadUrl) },
-                        onShowItemQr = { item -> onShowQr(item.fileName, item.downloadUrl) },
-                        onRemoveItem = onRemoveHistoryItem,
-                        onClearHistory = onClearHistory
-                    )
-                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -557,13 +453,12 @@ fun WebWorkbenchCard(
     modifier: Modifier = Modifier,
     isLoading: Boolean,
     stage: ExtractionStage = ExtractionStage.IDLE,
-    uploadProgress: UploadProgress = UploadProgress(),
-    aabFileDto: AabFileDto,
-    keystoreDto: KeystoreDto,
-    extractOptions: List<RadioItem>,
-    selectedOption: RadioItem,
+    progress: Float = 0f,
+    aabFile: SelectedAabFile,
+    hasAabHandle: Boolean = false,
+    keystore: KeystoreConfig,
+    hasKeystoreHandle: Boolean = false,
     onDebugKeystoreChecked: (Boolean) -> Unit,
-    onItemSelected: (RadioItem) -> Unit,
     onAabFileResult: (PlatformFile) -> Unit,
     onClearAabFile: () -> Unit,
     onKeystoreFileResult: (PlatformFile) -> Unit,
@@ -571,24 +466,21 @@ fun WebWorkbenchCard(
     onPasswordFieldChange: (String) -> Unit,
     onAliasFieldChange: (String) -> Unit,
     onKeyPasswordFieldChange: (String) -> Unit,
-    onUploadButtonClick: () -> Unit,
+    onExtractClick: () -> Unit,
     onCancelClick: () -> Unit
 ) {
     val semantic = LocalSemanticColors.current
-    val maxBytes = ServerConstants.MAX_AAB_UPLOAD_MB.convertMegaByteToBytesLong()
-    val hasAab = aabFileDto.fileName.isNotBlank() && aabFileDto.aabByteArray.isNotEmpty()
-    val isTooLarge = aabFileDto.fileSize > maxBytes
-    val isKeystoreIncomplete = !keystoreDto.isDebugKeystore && (
-        keystoreDto.keystoreFileName.isBlank() ||
-            keystoreDto.keystoreByteArray.isEmpty() ||
-            keystoreDto.alias.isBlank() ||
-            keystoreDto.password.isBlank() ||
-            keystoreDto.keyPassword.isBlank()
+    val hasAab = aabFile.fileName.isNotBlank() && hasAabHandle
+    val isKeystoreIncomplete = !keystore.isDebugKeystore && (
+        keystore.fileName.isBlank() ||
+            !hasKeystoreHandle ||
+            keystore.alias.isBlank() ||
+            keystore.password.isBlank() ||
+            keystore.keyPassword.isBlank()
         )
 
     val validationHint = when {
         !hasAab -> stringResource(Res.string.hint_select_aab)
-        isTooLarge -> stringResource(Res.string.hint_file_too_large, ServerConstants.MAX_AAB_UPLOAD_MB)
         isKeystoreIncomplete -> stringResource(Res.string.hint_complete_keystore)
         else -> null
     }
@@ -615,15 +507,15 @@ fun WebWorkbenchCard(
     var passwordVisible by remember { mutableStateOf(false) }
     var keyPasswordVisible by remember { mutableStateOf(false) }
 
-    val dropBorderColor = when {
-        isTooLarge -> MaterialTheme.colorScheme.error
-        hasAab -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.outline
+    val dropBorderColor = if (hasAab) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.outline
     }
-    val dropContainerColor = when {
-        isTooLarge -> semantic.errorContainer.copy(alpha = 0.5f)
-        hasAab -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f)
-        else -> MaterialTheme.colorScheme.surfaceContainer
+    val dropContainerColor = if (hasAab) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
     }
 
     Surface(
@@ -661,25 +553,21 @@ fun WebWorkbenchCard(
                         Surface(
                             modifier = Modifier.size(52.dp),
                             shape = CircleShape,
-                            color = when {
-                                isTooLarge -> semantic.errorContainer
-                                hasAab -> MaterialTheme.colorScheme.primaryContainer
-                                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                            color = if (hasAab) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
                             }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = when {
-                                        isTooLarge -> Icons.Rounded.ErrorOutline
-                                        hasAab -> Icons.Rounded.CheckCircle
-                                        else -> Icons.Rounded.UploadFile
+                                    imageVector = if (hasAab) {
+                                        Icons.Rounded.CheckCircle
+                                    } else {
+                                        Icons.Rounded.UploadFile
                                     },
                                     contentDescription = null,
-                                    tint = when {
-                                        isTooLarge -> MaterialTheme.colorScheme.error
-                                        hasAab -> MaterialTheme.colorScheme.primary
-                                        else -> MaterialTheme.colorScheme.primary
-                                    },
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(26.dp)
                                 )
                             }
@@ -687,7 +575,7 @@ fun WebWorkbenchCard(
 
                         Text(
                             text = if (hasAab) {
-                                aabFileDto.fileName
+                                aabFile.fileName
                             } else {
                                 stringResource(Res.string.drop_aab_title)
                             },
@@ -701,41 +589,18 @@ fun WebWorkbenchCard(
                         if (hasAab) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (isTooLarge) {
-                                    semantic.errorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                }
+                                color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Text(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                    text = stringResource(
-                                        Res.string.file_size_summary,
-                                        formatFileSize(aabFileDto.fileSize),
-                                        ServerConstants.MAX_AAB_UPLOAD_MB
-                                    ),
+                                    text = formatFileSize(aabFile.fileSize),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (isTooLarge) {
-                                        semantic.onErrorContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    }
-                                )
-                            }
-                            if (isTooLarge) {
-                                Text(
-                                    text = stringResource(
-                                        Res.string.file_too_large_inline,
-                                        ServerConstants.MAX_AAB_UPLOAD_MB
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                    textAlign = TextAlign.Center
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
                         } else {
                             Text(
-                                text = stringResource(Res.string.drop_aab_subtitle, ServerConstants.MAX_AAB_UPLOAD_MB),
+                                text = stringResource(Res.string.drop_aab_subtitle),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -772,7 +637,7 @@ fun WebWorkbenchCard(
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Column(
-                            modifier = Modifier.weight(1.1f),
+                            modifier = Modifier.weight(1.05f),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
@@ -780,16 +645,11 @@ fun WebWorkbenchCard(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            RadioGroup(
-                                radioOptions = extractOptions,
-                                isEnabled = !isLoading,
-                                onItemSelected = onItemSelected,
-                                selectedOption = selectedOption
-                            )
+                            OutputFormatBadge()
                         }
 
                         Column(
-                            modifier = Modifier.weight(0.9f),
+                            modifier = Modifier.weight(0.95f),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
@@ -798,7 +658,7 @@ fun WebWorkbenchCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             DebugKeystoreCompactToggle(
-                                checked = keystoreDto.isDebugKeystore,
+                                checked = keystore.isDebugKeystore,
                                 enabled = !isLoading,
                                 onCheckedChange = onDebugKeystoreChecked
                             )
@@ -815,12 +675,7 @@ fun WebWorkbenchCard(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            RadioGroup(
-                                radioOptions = extractOptions,
-                                isEnabled = !isLoading,
-                                onItemSelected = onItemSelected,
-                                selectedOption = selectedOption
-                            )
+                            OutputFormatBadge()
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -830,7 +685,7 @@ fun WebWorkbenchCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             DebugKeystoreCompactToggle(
-                                checked = keystoreDto.isDebugKeystore,
+                                checked = keystore.isDebugKeystore,
                                 enabled = !isLoading,
                                 onCheckedChange = onDebugKeystoreChecked
                             )
@@ -840,7 +695,7 @@ fun WebWorkbenchCard(
             }
 
             AnimatedVisibility(
-                visible = !keystoreDto.isDebugKeystore,
+                visible = !keystore.isDebugKeystore,
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut()
             ) {
@@ -851,7 +706,7 @@ fun WebWorkbenchCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(enabled = !isLoading) { keystorePicker.launch() },
-                        value = keystoreDto.keystoreFileName,
+                        value = keystore.fileName,
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,
@@ -866,10 +721,10 @@ fun WebWorkbenchCard(
                         },
                         trailingIcon = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (keystoreDto.keystoreFileName.isNotEmpty()) {
+                                if (keystore.fileName.isNotBlank()) {
                                     IconButton(
-                                        onClick = onClearKeystoreFile,
-                                        enabled = !isLoading
+                                        enabled = !isLoading,
+                                        onClick = onClearKeystoreFile
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Close,
@@ -879,26 +734,16 @@ fun WebWorkbenchCard(
                                     }
                                 }
                                 IconButton(
-                                    onClick = { keystorePicker.launch() },
-                                    enabled = !isLoading
+                                    enabled = !isLoading,
+                                    onClick = { keystorePicker.launch() }
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.FolderOpen,
-                                        contentDescription = stringResource(Res.string.keystore_path)
+                                        contentDescription = stringResource(Res.string.keystore)
                                     )
                                 }
                             }
                         }
-                    )
-
-                    OutlinedTextField(
-                        modifier = Modifier.fillMaxWidth(),
-                        value = keystoreDto.alias,
-                        enabled = !isLoading,
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        onValueChange = onAliasFieldChange,
-                        label = { Text(stringResource(Res.string.alias)) }
                     )
 
                     Row(
@@ -907,16 +752,31 @@ fun WebWorkbenchCard(
                     ) {
                         OutlinedTextField(
                             modifier = Modifier.weight(1f),
-                            value = keystoreDto.password,
-                            enabled = !isLoading,
+                            value = keystore.alias,
+                            onValueChange = onAliasFieldChange,
                             singleLine = true,
+                            enabled = !isLoading,
                             shape = RoundedCornerShape(12.dp),
+                            label = {
+                                Text(
+                                    text = stringResource(Res.string.alias),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        )
+
+                        OutlinedTextField(
+                            modifier = Modifier.weight(1f),
+                            value = keystore.password,
                             onValueChange = onPasswordFieldChange,
+                            singleLine = true,
+                            enabled = !isLoading,
+                            shape = RoundedCornerShape(12.dp),
                             label = {
                                 Text(
                                     text = stringResource(Res.string.keystore_password),
                                     maxLines = 1,
-                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             },
@@ -926,15 +786,12 @@ fun WebWorkbenchCard(
                                 PasswordVisualTransformation()
                             },
                             trailingIcon = {
-                                IconButton(
-                                    onClick = { passwordVisible = !passwordVisible },
-                                    enabled = !isLoading
-                                ) {
+                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                     Icon(
                                         imageVector = if (passwordVisible) {
-                                            Icons.Filled.Visibility
-                                        } else {
                                             Icons.Filled.VisibilityOff
+                                        } else {
+                                            Icons.Filled.Visibility
                                         },
                                         contentDescription = if (passwordVisible) {
                                             stringResource(Res.string.hide_password)
@@ -948,16 +805,15 @@ fun WebWorkbenchCard(
 
                         OutlinedTextField(
                             modifier = Modifier.weight(1f),
-                            value = keystoreDto.keyPassword,
-                            enabled = !isLoading,
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            value = keystore.keyPassword,
                             onValueChange = onKeyPasswordFieldChange,
+                            singleLine = true,
+                            enabled = !isLoading,
+                            shape = RoundedCornerShape(12.dp),
                             label = {
                                 Text(
                                     text = stringResource(Res.string.key_password),
                                     maxLines = 1,
-                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             },
@@ -967,15 +823,12 @@ fun WebWorkbenchCard(
                                 PasswordVisualTransformation()
                             },
                             trailingIcon = {
-                                IconButton(
-                                    onClick = { keyPasswordVisible = !keyPasswordVisible },
-                                    enabled = !isLoading
-                                ) {
+                                IconButton(onClick = { keyPasswordVisible = !keyPasswordVisible }) {
                                     Icon(
                                         imageVector = if (keyPasswordVisible) {
-                                            Icons.Filled.Visibility
-                                        } else {
                                             Icons.Filled.VisibilityOff
+                                        } else {
+                                            Icons.Filled.Visibility
                                         },
                                         contentDescription = if (keyPasswordVisible) {
                                             stringResource(Res.string.hide_password)
@@ -995,7 +848,7 @@ fun WebWorkbenchCard(
             if (isLoading) {
                 WebProgressCard(
                     stage = stage,
-                    uploadProgress = uploadProgress,
+                    progress = progress,
                     onCancelClick = onCancelClick
                 )
             } else {
@@ -1004,15 +857,15 @@ fun WebWorkbenchCard(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val statusText = validationHint ?: if (keystoreDto.isDebugKeystore) {
+                    val statusText = validationHint ?: if (keystore.isDebugKeystore) {
                         stringResource(Res.string.ready_debug_hint)
                     } else {
                         stringResource(Res.string.ready_custom_hint)
                     }
-                    val statusTint = when {
-                        isTooLarge -> MaterialTheme.colorScheme.error
-                        validationHint == null -> semantic.successAccent
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    val statusTint = if (validationHint == null) {
+                        semantic.successAccent
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     }
 
                     Row(
@@ -1033,11 +886,7 @@ fun WebWorkbenchCard(
                         Text(
                             text = statusText,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (isTooLarge) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1045,24 +894,58 @@ fun WebWorkbenchCard(
 
                     Button(
                         modifier = Modifier.height(46.dp),
-                        onClick = onUploadButtonClick,
+                        onClick = onExtractClick,
                         enabled = canSubmit,
                         shapes = ButtonDefaults.shapes(),
                         contentPadding = PaddingValues(horizontal = 24.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.CloudUpload,
+                            imageVector = Icons.Rounded.Bolt,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(Res.string.upload_and_extract),
+                            text = stringResource(Res.string.extract_apk),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun OutputFormatBadge() {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Shield,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(17.dp)
+            )
+            Text(
+                text = stringResource(Res.string.output_format_info),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -1145,7 +1028,7 @@ fun WebDropOverlay(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.CloudUpload,
+                    imageVector = Icons.Rounded.UploadFile,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(44.dp)
@@ -1166,36 +1049,19 @@ fun WebDropOverlay(
     }
 }
 
-private val fakeExtractOptions = listOf(
-    RadioItem(
-        id = ExtractorOption.APKS.id,
-        text = "APKS",
-        data = ExtractorOption.APKS,
-        isSelected = true
-    ),
-    RadioItem(
-        id = ExtractorOption.APK.id,
-        text = "Universal APK",
-        data = ExtractorOption.APK
-    )
-)
-
 @Preview
 @Composable
 private fun ExtractorContentPreview() {
     AabToApkTheme {
         ExtractorContent(
             isLoading = false,
-            extractOptions = fakeExtractOptions,
-            selectedOption = fakeExtractOptions[0],
             onDebugKeystoreChecked = {},
-            onItemSelected = {},
             onAabFileResult = {},
             onKeystoreFileResult = {},
             onPasswordFieldChange = {},
             onAliasFieldChange = {},
             onKeyPasswordFieldChange = {},
-            onUploadButtonClick = {}
+            onExtractClick = {}
         )
     }
 }
@@ -1206,16 +1072,13 @@ private fun WebWorkbenchCardDebugPreview() {
     AabToApkTheme {
         WebWorkbenchCard(
             isLoading = false,
-            aabFileDto = AabFileDto(
-                aabByteArray = byteArrayOf(1),
+            aabFile = SelectedAabFile(
                 fileName = "app-release.aab",
                 fileSize = 24_500_000L
             ),
-            keystoreDto = KeystoreDto(isDebugKeystore = true),
-            extractOptions = fakeExtractOptions,
-            selectedOption = fakeExtractOptions[0],
+            hasAabHandle = true,
+            keystore = KeystoreConfig(isDebugKeystore = true),
             onDebugKeystoreChecked = {},
-            onItemSelected = {},
             onAabFileResult = {},
             onClearAabFile = {},
             onKeystoreFileResult = {},
@@ -1223,7 +1086,7 @@ private fun WebWorkbenchCardDebugPreview() {
             onPasswordFieldChange = {},
             onAliasFieldChange = {},
             onKeyPasswordFieldChange = {},
-            onUploadButtonClick = {},
+            onExtractClick = {},
             onCancelClick = {}
         )
     }
@@ -1235,12 +1098,9 @@ private fun WebWorkbenchCardCustomKeystorePreview() {
     AabToApkTheme {
         WebWorkbenchCard(
             isLoading = false,
-            aabFileDto = AabFileDto(),
-            keystoreDto = KeystoreDto(isDebugKeystore = false),
-            extractOptions = fakeExtractOptions,
-            selectedOption = fakeExtractOptions[0],
+            aabFile = SelectedAabFile(),
+            keystore = KeystoreConfig(isDebugKeystore = false),
             onDebugKeystoreChecked = {},
-            onItemSelected = {},
             onAabFileResult = {},
             onClearAabFile = {},
             onKeystoreFileResult = {},
@@ -1248,7 +1108,7 @@ private fun WebWorkbenchCardCustomKeystorePreview() {
             onPasswordFieldChange = {},
             onAliasFieldChange = {},
             onKeyPasswordFieldChange = {},
-            onUploadButtonClick = {},
+            onExtractClick = {},
             onCancelClick = {}
         )
     }

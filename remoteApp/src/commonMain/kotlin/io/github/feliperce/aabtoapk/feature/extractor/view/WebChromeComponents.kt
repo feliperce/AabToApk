@@ -76,7 +76,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.feliperce.aabtoapk.data.remote.ServerConstants
 import io.github.feliperce.aabtoapk.platform.ThemeMode
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -84,7 +83,7 @@ import ui.theme.AabToApkTheme
 
 private const val GITHUB_REPO_URL = "https://github.com/feliperce/AabToApk"
 private const val GITHUB_RELEASES_URL = "https://github.com/feliperce/AabToApk/releases"
-private const val KOTLIN_WASM_URL = "https://kotlinlang.org/docs/wasm-overview.html"
+private const val KOTLIN_URL = "https://kotlinlang.org"
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -105,9 +104,9 @@ fun WebTopBar(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.96f)
+        color = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -158,7 +157,6 @@ fun WebTopBar(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TextButton(
-                            modifier = Modifier.height(38.dp),
                             onClick = { uriHandler.openUri(GITHUB_REPO_URL) },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) {
@@ -175,10 +173,11 @@ fun WebTopBar(
                         }
 
                         OutlinedButton(
-                            modifier = Modifier.height(38.dp),
+                            modifier = Modifier.height(36.dp),
                             onClick = onDesktopAppClick,
                             shapes = ButtonDefaults.shapes(),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.DesktopWindows,
@@ -194,12 +193,12 @@ fun WebTopBar(
 
                         Box {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 IconButton(
-                                    modifier = Modifier.size(38.dp),
+                                    modifier = Modifier.size(36.dp),
                                     onClick = { themeMenuExpanded = true }
                                 ) {
                                     Icon(
@@ -213,9 +212,7 @@ fun WebTopBar(
 
                             DropdownMenu(
                                 expanded = themeMenuExpanded,
-                                onDismissRequest = { themeMenuExpanded = false },
-                                shape = RoundedCornerShape(14.dp),
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                onDismissRequest = { themeMenuExpanded = false }
                             ) {
                                 ThemeOptionItem(
                                     label = stringResource(Res.string.theme_system),
@@ -262,6 +259,17 @@ private fun ThemeOptionItem(
     onClick: () -> Unit
 ) {
     DropdownMenuItem(
+        text = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+            )
+        },
         leadingIcon = {
             Icon(
                 imageVector = icon,
@@ -274,15 +282,8 @@ private fun ThemeOptionItem(
                 modifier = Modifier.size(18.dp)
             )
         },
-        text = {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        },
-        trailingIcon = {
-            if (selected) {
+        trailingIcon = if (selected) {
+            {
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
@@ -290,6 +291,8 @@ private fun ThemeOptionItem(
                     modifier = Modifier.size(16.dp)
                 )
             }
+        } else {
+            null
         },
         onClick = onClick
     )
@@ -321,7 +324,7 @@ fun WebHeroSection(
                     modifier = Modifier.size(15.dp)
                 )
                 Text(
-                    text = stringResource(Res.string.hero_eyebrow, ServerConstants.MAX_AAB_UPLOAD_MB),
+                    text = stringResource(Res.string.hero_eyebrow),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
@@ -367,13 +370,13 @@ fun WebFooter(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -422,7 +425,7 @@ fun WebFooter(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { uriHandler.openUri(KOTLIN_WASM_URL) }
+                            .clickable { uriHandler.openUri(KOTLIN_URL) }
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -432,19 +435,24 @@ fun WebFooter(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = if (isDarkSurface) Color(0xFFF3F4F6) else Color.Transparent
-                        ) {
+                        if (isDarkSurface) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color(0xFFF3F4F6)
+                            ) {
+                                Image(
+                                    modifier = Modifier
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        .height(14.dp),
+                                    painter = painterResource(Res.drawable.ic_kotlin),
+                                    contentDescription = "Kotlin"
+                                )
+                            }
+                        } else {
                             Image(
-                                modifier = Modifier
-                                    .padding(
-                                        horizontal = if (isDarkSurface) 6.dp else 0.dp,
-                                        vertical = if (isDarkSurface) 3.dp else 0.dp
-                                    )
-                                    .height(16.dp),
+                                modifier = Modifier.height(15.dp),
                                 painter = painterResource(Res.drawable.ic_kotlin),
-                                contentDescription = null
+                                contentDescription = "Kotlin"
                             )
                         }
                     }
@@ -461,7 +469,7 @@ fun desktopReleasesUrl(): String = GITHUB_RELEASES_URL
 private fun WebTopBarPreview() {
     AabToApkTheme {
         WebTopBar(
-            themeMode = ThemeMode.SYSTEM,
+            themeMode = ThemeMode.DARK,
             onThemeModeChange = {},
             onDesktopAppClick = {}
         )
@@ -472,7 +480,7 @@ private fun WebTopBarPreview() {
 @Composable
 private fun WebHeroSectionPreview() {
     AabToApkTheme {
-        WebHeroSection(modifier = Modifier.padding(24.dp))
+        WebHeroSection(modifier = Modifier.padding(16.dp))
     }
 }
 

@@ -2,52 +2,44 @@
 
 package io.github.feliperce.aabtoapk.platform
 
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.WebFile
+import io.github.vinceglb.filekit.readBytes
 import kotlinx.browser.window
 
 private const val THEME_STORAGE_KEY = "aabtoapk_theme_mode"
-private const val HISTORY_STORAGE_KEY = "aabtoapk_web_history"
 
-private fun jsDateNow(): Double = js("Date.now()")
+actual class LocalFileHandle(internal val jsFile: JsAny)
 
-private fun jsFormatDateTime(epochMs: Double): String = js(
-    "new Intl.DateTimeFormat(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(epochMs))"
-)
+private fun jsNewArrayBuffer(length: Int): JsAny = js("new ArrayBuffer(length)")
 
-private fun jsCopyToClipboard(text: String): Unit = js(
+private fun jsNewDataViewFromBuffer(buffer: JsAny): JsAny = js("new DataView(buffer)")
+
+private fun jsSetInt32LE(dv: JsAny, offset: Int, value: Int): Unit = js("dv.setInt32(offset, value, true)")
+
+private fun jsSetUint8(dv: JsAny, offset: Int, value: Int): Unit = js("dv.setUint8(offset, value)")
+
+private fun jsBlobFromBuffer(buffer: JsAny): JsAny = js("new Blob([buffer])")
+
+private fun jsTriggerBlobDownload(blobUrl: String, fileName: String): Unit = js(
     """{
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).catch(function() {
-                var area = document.createElement('textarea');
-                area.value = text;
-                area.style.position = 'fixed';
-                area.style.opacity = '0';
-                document.body.appendChild(area);
-                area.select();
-                document.execCommand('copy');
-                document.body.removeChild(area);
-            });
-        } else {
-            var area = document.createElement('textarea');
-            area.value = text;
-            area.style.position = 'fixed';
-            area.style.opacity = '0';
-            document.body.appendChild(area);
-            area.select();
-            document.execCommand('copy');
-            document.body.removeChild(area);
-        }
+        var a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = fileName;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
     }"""
 )
 
-private fun jsInt8ArrayLength(arr: JsAny): Int = js("arr.length")
-
-private fun jsInt8ArrayGet(arr: JsAny, index: Int): Int = js("arr[index]")
+private fun jsRevokeBlobUrl(blobUrl: String): Unit = js("URL.revokeObjectURL(blobUrl)")
 
 private fun jsInvoke(fn: JsAny): Unit = js("fn()")
 
 private fun jsRegisterWindowDrop(
     onDragChange: (Boolean) -> Unit,
-    onDropFile: (String, JsAny) -> Unit
+    onDropFile: (String, Double, JsAny) -> Unit
 ): JsAny = js(
     """{
         var depth = 0;
@@ -82,9 +74,7 @@ private fun jsRegisterWindowDrop(
             var files = e.dataTransfer && e.dataTransfer.files;
             if (!files || files.length === 0) return;
             var file = files[0];
-            file.arrayBuffer().then(function(buf) {
-                onDropFile(file.name, new Int8Array(buf));
-            });
+            onDropFile(file.name, file.size, file);
         };
         window.addEventListener('dragenter', onDragEnter);
         window.addEventListener('dragover', onDragOver);
@@ -99,6 +89,88 @@ private fun jsRegisterWindowDrop(
     }"""
 )
 
+private fun jsStartExtractionWorker(
+    aabFile: JsAny,
+    keystoreFile: JsAny?,
+    isDebugKeystore: Boolean,
+    storePassword: String,
+    alias: String,
+    keyPassword: String,
+    onProgress: (String, Double) -> Unit,
+    onDone: (String, Double, Double) -> Unit,
+    onError: (String) -> Unit
+): JsAny = js(
+    """{
+        var workerUrl = new URL('./worker/wasmExtractorWorker.mjs', window.location.href);
+        var worker = new Worker(workerUrl, { type: 'module' });
+        var terminated = false;
+        var started = false;
+
+        var terminateWorker = function() {
+            if (!terminated) {
+                terminated = true;
+                try { worker.terminate(); } catch (_) {}
+            }
+        };
+
+        worker.onmessage = function(event) {
+            if (terminated) return;
+            var msg = event.data;
+            if (!msg) return;
+            if (msg.type === 'ready' && !started) {
+                started = true;
+                worker.postMessage({
+                    type: 'convert',
+                    aabFile: aabFile,
+                    keystoreFile: keystoreFile,
+                    isDebugKeystore: isDebugKeystore,
+                    storePassword: storePassword,
+                    alias: alias,
+                    keyPassword: keyPassword
+                });
+            } else if (msg.type === 'progress') {
+                onProgress(String(msg.stage || 'READING_AAB'), Number(msg.fraction || 0));
+            } else if (msg.type === 'done') {
+                var blob = new Blob([msg.apkBuffer], { type: 'application/vnd.android.package-archive' });
+                var blobUrl = URL.createObjectURL(blob);
+                terminateWorker();
+                onDone(blobUrl, Number(msg.sizeBytes || 0), Number(msg.durationMs || 1));
+            } else if (msg.type === 'error') {
+                terminateWorker();
+                onError(String(msg.message || 'Extraction failed'));
+            }
+        };
+
+        worker.onerror = function(err) {
+            if (terminated) return;
+            terminateWorker();
+            onError(String((err && err.message) ? err.message : 'Background worker failed to load'));
+        };
+
+        return terminateWorker;
+    }"""
+)
+
+private fun byteArrayToJsBlob(bytes: ByteArray): JsAny {
+    val buffer = jsNewArrayBuffer(bytes.size)
+    val dv = jsNewDataViewFromBuffer(buffer)
+    var i = 0
+    val alignedEnd = bytes.size and 3.inv()
+    while (i < alignedEnd) {
+        val word = (bytes[i].toInt() and 0xFF) or
+            ((bytes[i + 1].toInt() and 0xFF) shl 8) or
+            ((bytes[i + 2].toInt() and 0xFF) shl 16) or
+            ((bytes[i + 3].toInt() and 0xFF) shl 24)
+        jsSetInt32LE(dv, i, word)
+        i += 4
+    }
+    while (i < bytes.size) {
+        jsSetUint8(dv, i, bytes[i].toInt() and 0xFF)
+        i++
+    }
+    return jsBlobFromBuffer(buffer)
+}
+
 actual fun loadThemeMode(): ThemeMode {
     return runCatching {
         ThemeMode.fromKey(window.localStorage.getItem(THEME_STORAGE_KEY))
@@ -112,51 +184,14 @@ actual fun saveThemeMode(mode: ThemeMode) {
     }
 }
 
-actual fun loadHistoryJson(): String? {
-    return runCatching {
-        window.localStorage.getItem(HISTORY_STORAGE_KEY)
-    }.getOrNull()
-}
-
-actual fun saveHistoryJson(json: String) {
-    try {
-        window.localStorage.setItem(HISTORY_STORAGE_KEY, json)
-    } catch (_: Throwable) {
-    }
-}
-
-actual fun clearHistoryStorage() {
-    try {
-        window.localStorage.removeItem(HISTORY_STORAGE_KEY)
-    } catch (_: Throwable) {
-    }
-}
-
-actual fun copyTextToClipboard(text: String) {
-    try {
-        jsCopyToClipboard(text)
-    } catch (_: Throwable) {
-    }
-}
-
-actual fun currentEpochMillis(): Long = jsDateNow().toLong()
-
-actual fun formatEpochTime(epochMillis: Long): String {
-    return runCatching {
-        jsFormatDateTime(epochMillis.toDouble())
-    }.getOrDefault("")
-}
-
 actual fun registerWebFileDropListener(
     onDraggingChanged: (Boolean) -> Unit,
-    onFileDropped: (fileName: String, bytes: ByteArray) -> Unit
+    onFileDropped: (fileName: String, fileSize: Long, handle: LocalFileHandle) -> Unit
 ): () -> Unit {
     val cleanup = jsRegisterWindowDrop(
         onDragChange = onDraggingChanged,
-        onDropFile = { fileName, jsBytes ->
-            val len = jsInt8ArrayLength(jsBytes)
-            val byteArray = ByteArray(len) { idx -> jsInt8ArrayGet(jsBytes, idx).toByte() }
-            onFileDropped(fileName, byteArray)
+        onDropFile = { fileName, fileSize, jsFile ->
+            onFileDropped(fileName, fileSize.toLong(), LocalFileHandle(jsFile))
         }
     )
     return {
@@ -164,5 +199,66 @@ actual fun registerWebFileDropListener(
             jsInvoke(cleanup)
         } catch (_: Throwable) {
         }
+    }
+}
+
+actual suspend fun PlatformFile.toLocalFileHandle(): LocalFileHandle {
+    return when (val wf = this.webFile) {
+        is WebFile.FileWrapper -> LocalFileHandle(wf.file)
+        else -> LocalFileHandle(byteArrayToJsBlob(this.readBytes()))
+    }
+}
+
+actual fun startLocalExtractionWorker(
+    aabHandle: LocalFileHandle,
+    keystoreHandle: LocalFileHandle?,
+    isDebugKeystore: Boolean,
+    storePassword: String,
+    alias: String,
+    keyPassword: String,
+    onProgress: (stageName: String, fraction: Float) -> Unit,
+    onSuccess: (WorkerExtractionResult) -> Unit,
+    onError: (String) -> Unit
+): () -> Unit {
+    val cancelFn = jsStartExtractionWorker(
+        aabFile = aabHandle.jsFile,
+        keystoreFile = keystoreHandle?.jsFile,
+        isDebugKeystore = isDebugKeystore,
+        storePassword = storePassword,
+        alias = alias,
+        keyPassword = keyPassword,
+        onProgress = { stage, fraction ->
+            onProgress(stage, fraction.toFloat().coerceIn(0f, 1f))
+        },
+        onDone = { blobUrl, sizeBytes, durationMs ->
+            onSuccess(
+                WorkerExtractionResult(
+                    blobUrl = blobUrl,
+                    sizeBytes = sizeBytes.toLong(),
+                    durationMs = durationMs.toLong()
+                )
+            )
+        },
+        onError = onError
+    )
+    return {
+        try {
+            jsInvoke(cancelFn)
+        } catch (_: Throwable) {
+        }
+    }
+}
+
+actual fun triggerBlobDownload(blobUrl: String, fileName: String) {
+    try {
+        jsTriggerBlobDownload(blobUrl, fileName)
+    } catch (_: Throwable) {
+    }
+}
+
+actual fun revokeBlobUrl(blobUrl: String) {
+    try {
+        jsRevokeBlobUrl(blobUrl)
+    } catch (_: Throwable) {
     }
 }

@@ -521,7 +521,7 @@ val aabInputType: FileKitType = FileKitType.File(
 )
 
 val keystoreInputType: FileKitType = FileKitType.File(
-    extensions = listOf("keystore", "jks")
+    extensions = listOf("keystore", "jks", "p12", "pfx")
 )
 
 @Preview

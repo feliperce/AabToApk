@@ -30,8 +30,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DesktopWindows
-import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,7 +47,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.github.feliperce.aabtoapk.data.remote.ServerConstants
 import org.jetbrains.compose.resources.stringResource
 import ui.theme.AabToApkTheme
 
@@ -67,17 +66,17 @@ fun WebHowItWorksSection(
             number = "01",
             icon = Icons.Rounded.UploadFile,
             title = stringResource(Res.string.step_1_title),
-            description = stringResource(Res.string.step_1_desc, ServerConstants.MAX_AAB_UPLOAD_MB)
+            description = stringResource(Res.string.step_1_desc)
         ),
         HowItWorksStep(
             number = "02",
-            icon = Icons.Rounded.Tune,
+            icon = Icons.Rounded.Key,
             title = stringResource(Res.string.step_2_title),
             description = stringResource(Res.string.step_2_desc)
         ),
         HowItWorksStep(
             number = "03",
-            icon = Icons.Rounded.QrCode2,
+            icon = Icons.Rounded.DownloadDone,
             title = stringResource(Res.string.step_3_title),
             description = stringResource(Res.string.step_3_desc)
         )
@@ -258,7 +257,7 @@ private fun DesktopPromoContent(modifier: Modifier = Modifier) {
             )
         }
         Text(
-            text = stringResource(Res.string.desktop_promo_title, ServerConstants.MAX_AAB_UPLOAD_MB),
+            text = stringResource(Res.string.desktop_promo_title),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface
         )

@@ -1,7 +1,7 @@
 {
   "name": "AabToApk",
   "short_name": "AabToApk",
-  "description": "Convert Android App Bundles (.aab) into APK or APKS online.",
+  "description": "Convert Android App Bundles (.aab) into signed Universal APK directly in your browser.",
   "icons": [
     {
       "src": "icon-192.png",

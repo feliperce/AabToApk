@@ -1,26 +1,25 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinBrowserBundler
-import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.jetbrainsCompose)
     alias(libs.plugins.compose.compiler)
-    alias(libs.plugins.kotlinSerialization)
-    alias(libs.plugins.buildconfig)
 }
 
-val localProperties = Properties().apply {
-    val file = rootProject.file("local.properties")
-    if (file.exists()) {
-        file.inputStream().use(::load)
+val workerResourcesDir = layout.buildDirectory.dir("generated/wasmExtractorWorkerResources")
+
+val syncWasmExtractorWorker = tasks.register<Sync>("syncWasmExtractorWorker") {
+    dependsOn(":wasmExtractor:wasmJsBrowserDistribution")
+    from(project(":wasmExtractor").layout.buildDirectory.dir("dist/wasmJs/productionExecutable")) {
+        include(
+            "wasmExtractorWorker.mjs",
+            "wasmExtractorWorker.wasm",
+            "wasmExtractorWorker.import-object.mjs",
+            "wasmExtractorWorker.js-builtins.mjs"
+        )
     }
-}
-val authToken: String = localProperties.getProperty("auth.token") ?: ""
-
-buildConfig {
-    packageName("AabToApk.remoteApp")
-    buildConfigField("AUTH_TOKEN", authToken)
+    into(workerResourcesDir.map { it.dir("worker") })
 }
 
 kotlin {
@@ -34,7 +33,6 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.sharedui)
-            implementation(projects.sharedRemote)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
@@ -48,20 +46,16 @@ kotlin {
             implementation(libs.koin.compose)
             implementation(libs.koin.compose.viewmodel)
 
-            implementation(libs.navigation.compose)
-
             implementation(libs.filekit.core)
             implementation(libs.filekit.dialogs)
             implementation(libs.filekit.dialogs.compose)
-
-            implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.logging)
-            implementation(libs.ktor.client.content.negotiation)
-            implementation(libs.ktor.serialization.json)
-            implementation(libs.ktor.client.auth)
         }
-        wasmJsMain.dependencies {
-            implementation(libs.ktor.client.js)
+        wasmJsMain {
+            resources.srcDir(workerResourcesDir)
         }
     }
+}
+
+tasks.named("wasmJsProcessResources") {
+    dependsOn(syncWasmExtractorWorker)
 }
