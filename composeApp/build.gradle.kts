@@ -1,55 +1,103 @@
+import org.jetbrains.compose.desktop.application.dsl.AotMode
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidApplication)
+    alias(libs.plugins.androidKotlinMultiplatformLibrary)
     alias(libs.plugins.jetbrainsCompose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
     alias(libs.plugins.compose.compiler)
 }
 
+val hostOsName = System.getProperty("os.name").orEmpty().lowercase()
+val aapt2Classifier = when {
+    hostOsName.contains("win") -> "windows"
+    hostOsName.contains("mac") -> "osx"
+    else -> "linux"
+}
+val appResourcesOsDir = when (aapt2Classifier) {
+    "windows" -> "windows"
+    "osx" -> "macos"
+    else -> "linux"
+}
+
+val embeddedAapt2: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
+dependencies {
+    embeddedAapt2("com.android.tools.build:aapt2:${libs.versions.aapt2.get()}:$aapt2Classifier")
+}
+
+val appResourcesRoot = layout.buildDirectory.dir("generated/appResources")
+
+val prepareEmbeddedAapt2 = tasks.register<Sync>("prepareEmbeddedAapt2") {
+    from({ embeddedAapt2.map { zipTree(it) } }) {
+        include("aapt2", "aapt2.exe", "NOTICE")
+    }
+    into(appResourcesRoot.map { it.dir(appResourcesOsDir) })
+}
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach {
+    dependsOn(prepareEmbeddedAapt2)
+}
+
 kotlin {
-    androidTarget {
-        compilations.all {
-            kotlinOptions {
-                jvmTarget = "11"
+    android {
+        namespace = "io.github.feliperce.aabtoapk.composeapp"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = 2
             }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+
+        androidResources {
+            enable = true
+        }
+
+        withHostTest {}
+
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_11)
         }
     }
 
     jvm("desktop")
 
     sourceSets {
-        sourceSets.commonMain {
-            kotlin.srcDir("build/generated/ksp/metadata")
-        }
-
-        val desktopMain by getting
-
         androidMain.dependencies {
+            implementation(projects.localExtractor)
             implementation(libs.androidx.activity.compose)
             implementation(libs.koin.android)
         }
+
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.koin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+
         commonMain.dependencies {
             implementation(projects.sharedui)
             implementation(projects.extractor)
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
-            implementation(compose.components.resources)
-            implementation(compose.components.uiToolingPreview)
-            implementation(compose.materialIconsExtended)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.components.resources)
+            implementation(libs.compose.ui.tooling.preview)
+            implementation(libs.compose.material.icons.extended)
             implementation(libs.koin.core)
-            implementation(libs.koin.test)
             implementation(libs.koin.compose)
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.kotlinx.coroutines.swing)
 
             implementation(libs.androidx.room.runtime)
-            implementation(libs.androidx.room.ktx)
             implementation(libs.sqlite.core)
             implementation(libs.sqlite.bundled)
 
@@ -57,70 +105,50 @@ kotlin {
 
             implementation(libs.navigation.compose)
 
-            //implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"))))
-
-            implementation(libs.bundletool)
             implementation(libs.kotlin.multiplatform.appdirs)
 
-            implementation(libs.filekit.compose)
+            implementation(libs.filekit.core)
+            implementation(libs.filekit.dialogs)
+            implementation(libs.filekit.dialogs.compose)
         }
-        desktopMain.dependencies {
-            implementation(compose.desktop.currentOs)
-            implementation(libs.kotlinx.coroutines.swing)
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.1")
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1")
+
+        named("desktopMain") {
+            dependencies {
+                implementation(projects.localExtractor)
+                implementation(libs.kotlinx.coroutines.swing)
+                implementation(libs.kotlinx.coroutines.core.jvm)
+                implementation(libs.kotlinx.coroutines.test)
+            }
         }
     }
 }
 
-android {
-    namespace = "io.github.feliperce.aabtoapk"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
-
-    sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
-    sourceSets["main"].res.srcDirs("src/androidMain/res")
-    sourceSets["main"].resources.srcDirs("src/commonMain/resources")
-
-    defaultConfig {
-        applicationId = "io.github.feliperce.aabtoapk"
-        minSdk = libs.versions.android.minSdk.get().toInt()
-        targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 4
-        versionName = "0.8.0"
-    }
-    packaging {
-        resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        }
-    }
-    buildTypes {
-        getByName("release") {
-            isMinifyEnabled = false
-        }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-    dependencies {
-        //debugImplementation(libs.compose.ui.tooling)
-    }
-}
 dependencies {
-    add("kspCommonMainMetadata", libs.androidx.room.compiler)
+    add("kspAndroid", libs.androidx.room.compiler)
+    add("kspDesktop", libs.androidx.room.compiler)
 }
 
 compose.desktop {
     application {
         mainClass = "MainKt"
 
+        buildTypes.release {
+            proguard {
+                isEnabled.set(false)
+            }
+            aot {
+                mode = AotMode.AppCdsAuto
+            }
+        }
+
         nativeDistributions {
+            appResourcesRootDir.set(appResourcesRoot)
             modules("jdk.unsupported")
 
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "AabToApk"
             description = "Extract .apk from .aab"
-            packageVersion = "2.1.1"
+            packageVersion = "3.0.0"
             macOS {
                 iconFile.set(project.file("icons/ic_aabtoapk.icns"))
             }
@@ -139,12 +167,6 @@ compose.desktop {
     }
 }
 
-room {
+room3 {
     schemaDirectory("$projectDir/schemas")
-}
-
-tasks.withType<org.jetbrains.kotlin.gradle.dsl.KotlinCompile<*>>().configureEach {
-    if (name != "kspCommonMainKotlinMetadata" ) {
-        dependsOn("kspCommonMainKotlinMetadata")
-    }
 }

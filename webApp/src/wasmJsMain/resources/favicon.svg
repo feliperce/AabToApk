@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <defs>
+    <clipPath id="bgClip">
+      <rect x="0" y="0" width="108" height="108" rx="24"/>
+    </clipPath>
+    <linearGradient id="bgGrad" x1="12" y1="4" x2="96" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#193A2B"/>
+      <stop offset="52%" stop-color="#0F241B"/>
+      <stop offset="100%" stop-color="#091610"/>
+    </linearGradient>
+    <radialGradient id="topGlow" cx="54" cy="22" r="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3DDC84" stop-opacity="0.38"/>
+      <stop offset="60%" stop-color="#22C55E" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#3DDC84" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bottomGlow" cx="54" cy="96" r="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#15803D" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#15803D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rimGrad" x1="54" y1="0" x2="54" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#86F9B8" stop-opacity="0.52"/>
+      <stop offset="45%" stop-color="#3DDC84" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#166534" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="topFaceGrad" x1="26.00" y1="26.00" x2="82.00" y2="54.00" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#86F9B8"/>
+      <stop offset="55%" stop-color="#4AE58F"/>
+      <stop offset="100%" stop-color="#2FD176"/>
+    </linearGradient>
+    <linearGradient id="leftFaceGrad" x1="26.00" y1="46.00" x2="54.00" y2="86.00" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2BC46E"/>
+      <stop offset="100%" stop-color="#188C4B"/>
+    </linearGradient>
+    <linearGradient id="rightFaceGrad" x1="54.00" y1="46.00" x2="82.00" y2="86.00" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1C9952"/>
+      <stop offset="100%" stop-color="#0F6333"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#bgClip)">
+    <rect x="0" y="0" width="108" height="108" fill="url(#bgGrad)"/>
+    <circle cx="54" cy="22" r="64" fill="url(#topGlow)"/>
+    <circle cx="54" cy="96" r="46" fill="url(#bottomGlow)"/>
+  </g>
+  <rect x="1.2" y="1.2" width="105.6" height="105.6" rx="22.8" fill="none" stroke="url(#rimGrad)" stroke-width="2.2"/>
+  <path d="M 77.00,89.50 C 77.00,92.04 66.70,94.10 54.00,94.10 C 41.30,94.10 31.00,92.04 31.00,89.50 C 31.00,86.96 41.30,84.90 54.00,84.90 C 66.70,84.90 77.00,86.96 77.00,89.50 Z" fill="#030B07" fill-opacity="0.48"/>
+  <path d="M 43.20,30.20 L 36.20,19.60" stroke="#6CF2A7" stroke-width="4.40" stroke-linecap="round" fill="none"/>
+  <path d="M 64.80,30.20 L 71.80,19.60" stroke="#6CF2A7" stroke-width="4.40" stroke-linecap="round" fill="none"/>
+  <path d="M 50.68,26.34 Q 54.00,24.50 57.32,26.34 L 78.68,38.16 Q 82.00,40.00 78.68,41.84 L 57.32,53.66 Q 54.00,55.50 50.68,53.66 L 29.32,41.84 Q 26.00,40.00 29.32,38.16 Z" fill="url(#topFaceGrad)"/>
+  <path d="M 26.00,48.60 Q 26.00,45.20 28.98,46.85 L 49.42,58.15 Q 52.40,59.80 52.40,63.20 L 52.40,83.80 Q 52.40,87.20 49.42,85.55 L 28.98,74.25 Q 26.00,72.60 26.00,69.20 Z" fill="url(#leftFaceGrad)"/>
+  <path d="M 82.00,48.60 Q 82.00,45.20 79.02,46.85 L 58.58,58.15 Q 55.60,59.80 55.60,63.20 L 55.60,83.80 Q 55.60,87.20 58.58,85.55 L 79.02,74.25 Q 82.00,72.60 82.00,69.20 Z" fill="url(#rightFaceGrad)"/>
+  <path d="M 47.33,38.93 C 47.58,40.12 46.39,41.38 44.66,41.75 C 42.93,42.12 41.32,41.45 41.07,40.27 C 40.82,39.08 42.01,37.82 43.74,37.45 C 45.47,37.08 47.08,37.75 47.33,38.93 Z" fill="#082415"/>
+  <path d="M 66.93,40.27 C 66.68,41.45 65.07,42.12 63.34,41.75 C 61.61,41.38 60.42,40.12 60.67,38.93 C 60.92,37.75 62.53,37.08 64.26,37.45 C 65.99,37.82 67.18,39.08 66.93,40.27 Z" fill="#082415"/>
+  <path d="M 54.00,59.00 L 54.00,79.80" stroke="#FFFFFF" stroke-width="5.40" stroke-linecap="round" fill="none"/>
+  <path d="M 44.50,71.20 L 54.00,80.80 L 63.50,71.20" stroke="#FFFFFF" stroke-width="5.40" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

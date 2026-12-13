@@ -24,8 +24,8 @@ jobs:
         run: ./gradlew clean
 
       - name: Package for ${{ matrix.os }}
-        run: ./gradlew composeApp:packageDistributionForCurrentOS
+        run: ./gradlew composeApp:packageReleaseDistributionForCurrentOS
         
       - name: Build Android
         if: matrix.os == 'ubuntu-latest'
-        run: ./gradlew composeApp:assembleRelease
+        run: ./gradlew androidApp:assembleRelease

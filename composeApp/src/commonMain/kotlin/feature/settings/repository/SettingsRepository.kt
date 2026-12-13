@@ -9,11 +9,11 @@ class SettingsRepository(
     private val appSettings: AppSettings
 ) {
 
-    suspend fun getSettings() = flow {
+    fun getSettings() = flow {
         emitAll(appSettings.settingsData)
     }
 
-    suspend fun getIsFirstAccess() = flow {
+    fun getIsFirstAccess() = flow {
         emitAll(appSettings.isFirstAccess)
     }
 

@@ -4,14 +4,25 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import feature.settings.model.SettingsFormData
 import feature.settings.repository.SettingsRepository
+import feature.settings.state.SdkDetectionStatus
 import feature.settings.state.SettingsIntent
 import feature.settings.state.SettingsUiState
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.launch
-import shared.settings.SettingsData
 import io.github.feliperce.aabtoapk.utils.extractor.SuccessMsg
 import io.github.feliperce.aabtoapk.utils.extractor.SuccessMsgType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import shared.platform.detectAndroidSdkPaths
+import shared.platform.validateSettingsPaths
+import shared.settings.SettingsData
 
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository
@@ -19,7 +30,7 @@ class SettingsViewModel(
 
     private val intentChannel = Channel<SettingsIntent>(Channel.UNLIMITED)
 
-    private val _settingsState = MutableStateFlow(SettingsUiState(isFormValid = false))
+    private val _settingsState = MutableStateFlow(SettingsUiState())
     val settingsState: StateFlow<SettingsUiState> = _settingsState.asStateFlow()
 
     init {
@@ -36,7 +47,7 @@ class SettingsViewModel(
         intentChannel
             .consumeAsFlow()
             .onEach { intent ->
-                when(intent) {
+                when (intent) {
                     is SettingsIntent.GetSettings -> {
                         getSettings()
                     }
@@ -52,18 +63,18 @@ class SettingsViewModel(
                     is SettingsIntent.SaveIsFirstAccess -> {
                         saveIsFirstAccess(intent.isFirstAccess)
                     }
+                    is SettingsIntent.UpdateFormData -> {
+                        updateFormData(intent.settingsFormData)
+                    }
+                    is SettingsIntent.DetectAndroidSdk -> {
+                        detectAndroidSdk()
+                    }
                 }
             }.launchIn(viewModelScope)
     }
 
-    private fun reduce(currentState: SettingsUiState, newState: SettingsUiState): SettingsUiState {
-        return newState
-    }
-
     private fun updateState(stateReducer: (SettingsUiState) -> SettingsUiState) {
-        _settingsState.update { currentState ->
-            reduce(currentState, stateReducer(currentState))
-        }
+        _settingsState.update(stateReducer)
     }
 
     private fun getIsFirstAccess() {
@@ -91,10 +102,12 @@ class SettingsViewModel(
 
         viewModelScope.launch {
             settingsRepository.saveSettings(settingsData)
-            updateState { 
-                it.copy(successMsg = SuccessMsg(
-                    type = SuccessMsgType.SETTINGS_CHANGED
-                ))
+            updateState {
+                it.copy(
+                    successMsg = SuccessMsg(
+                        type = SuccessMsgType.SETTINGS_CHANGED
+                    )
+                )
             }
         }
     }
@@ -106,12 +119,61 @@ class SettingsViewModel(
     }
 
     private fun validateForm(settingsFormData: SettingsFormData) {
+        viewModelScope.launch {
+            val validation = withContext(Dispatchers.IO) {
+                validateSettingsPaths(
+                    adbPath = settingsFormData.adbPath,
+                    buildToolsPath = settingsFormData.buildToolsPath,
+                    outputPath = settingsFormData.outputApksPath
+                )
+            }
+            updateState {
+                it.copy(pathValidation = validation)
+            }
+        }
+    }
+
+    private fun detectAndroidSdk() {
+        viewModelScope.launch {
+            val detected = withContext(Dispatchers.IO) {
+                detectAndroidSdkPaths()
+            }
+            if (detected.hasSdkTools) {
+                val current = _settingsState.value.settingsFormData
+                val updatedForm = current.copy(
+                    adbPath = detected.adbPath.ifEmpty { current.adbPath },
+                    buildToolsPath = detected.buildToolsPath.ifEmpty { current.buildToolsPath },
+                    outputApksPath = current.outputApksPath.ifEmpty { detected.outputPath }
+                )
+                val validation = withContext(Dispatchers.IO) {
+                    validateSettingsPaths(
+                        adbPath = updatedForm.adbPath,
+                        buildToolsPath = updatedForm.buildToolsPath,
+                        outputPath = updatedForm.outputApksPath
+                    )
+                }
+                updateState {
+                    it.copy(
+                        settingsFormData = updatedForm,
+                        pathValidation = validation,
+                        sdkDetectionStatus = SdkDetectionStatus.FOUND,
+                        sdkDetectionEventId = it.sdkDetectionEventId + 1
+                    )
+                }
+            } else {
+                updateState {
+                    it.copy(
+                        sdkDetectionStatus = SdkDetectionStatus.NOT_FOUND,
+                        sdkDetectionEventId = it.sdkDetectionEventId + 1
+                    )
+                }
+            }
+        }
+    }
+
+    private fun updateFormData(settingsFormData: SettingsFormData) {
         updateState {
-            it.copy(
-                isFormValid = settingsFormData.adbPath.isNotEmpty() &&
-                        settingsFormData.buildToolsPath.isNotEmpty() &&
-                        settingsFormData.outputApksPath.isNotEmpty()
-            )
+            it.copy(settingsFormData = settingsFormData)
         }
     }
 }

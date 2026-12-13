@@ -1,11 +1,22 @@
 package feature.settings.state
 
-import shared.settings.SettingsData
+import feature.settings.model.SettingsFormData
 import io.github.feliperce.aabtoapk.utils.extractor.SuccessMsg
+import shared.platform.SettingsPathValidation
+import shared.settings.SettingsData
 
-data class SettingsUiState (
+enum class SdkDetectionStatus {
+    NONE,
+    FOUND,
+    NOT_FOUND
+}
+
+data class SettingsUiState(
     val settingsData: SettingsData? = null,
-    val isFormValid: Boolean = false,
+    val settingsFormData: SettingsFormData = SettingsFormData(),
+    val pathValidation: SettingsPathValidation = SettingsPathValidation(),
     val isFirstAccess: Boolean = true,
-    val successMsg: SuccessMsg = SuccessMsg()
+    val successMsg: SuccessMsg = SuccessMsg(),
+    val sdkDetectionStatus: SdkDetectionStatus = SdkDetectionStatus.NONE,
+    val sdkDetectionEventId: Int = 0
 )

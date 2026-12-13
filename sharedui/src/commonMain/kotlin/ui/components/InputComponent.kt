@@ -1,30 +1,59 @@
 package ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot.Companion.withMutableSnapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
-import io.github.vinceglb.filekit.compose.rememberDirectoryPickerLauncher
-import io.github.vinceglb.filekit.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.core.PickerMode
-import io.github.vinceglb.filekit.core.PickerType
-import io.github.vinceglb.filekit.core.PlatformDirectory
-import io.github.vinceglb.filekit.core.PlatformFile
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.path
+import ui.theme.AabToApkTheme
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -33,24 +62,32 @@ import kotlin.uuid.Uuid
 fun SpinnerTextInput(
     modifier: Modifier = Modifier,
     title: String,
+    initialText: String = "",
+    placeholder: String? = null,
     supportingText: String? = null,
     isEnabled: Boolean = false,
     items: List<SpinnerItem>,
     onItemChanged: (item: SpinnerItem) -> Unit = {}
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var selectedOptionText by remember { mutableStateOf("") }
+    var selectedOptionText by remember { mutableStateOf(initialText) }
 
     var selectedItem by remember(items) {
-        mutableStateOf(SpinnerItem("", null))
+        mutableStateOf(SpinnerItem(selectedOptionText, null))
+    }
+
+    LaunchedEffect(initialText) {
+        if (initialText != selectedOptionText) {
+            selectedOptionText = initialText
+        }
     }
 
     ExposedDropdownMenuBox(
         expanded = expanded,
-        onExpandedChange = { expanded = !expanded },
+        onExpandedChange = { if (isEnabled) expanded = !expanded },
     ) {
         OutlinedTextField(
-            modifier = modifier.menuAnchor(),
+            modifier = modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, isEnabled),
             value = selectedOptionText,
             onValueChange = {
                 selectedItem = if (it.isBlank()) {
@@ -62,15 +99,20 @@ fun SpinnerTextInput(
                 onItemChanged(selectedItem)
             },
             label = { Text(title) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            colors = ExposedDropdownMenuDefaults.textFieldColors(
-            ),
-            supportingText = {
-                supportingText?.let {
+            placeholder = placeholder?.let {
+                {
                     Text(
-                        it
+                        text = it,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            supportingText = supportingText?.let {
+                { Text(it) }
             },
             enabled = isEnabled
         )
@@ -78,7 +120,7 @@ fun SpinnerTextInput(
         if (items.isNotEmpty()) {
             DropdownMenu(
                 modifier = Modifier
-                    .background(Color.White)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .exposedDropdownSize(true),
                 properties = PopupProperties(focusable = false),
                 expanded = expanded,
@@ -87,7 +129,12 @@ fun SpinnerTextInput(
                 items.forEach { selectionOption ->
                     DropdownMenuItem(
                         enabled = isEnabled,
-                        text = { Text(selectionOption.name) },
+                        text = {
+                            Text(
+                                text = selectionOption.name,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        },
                         onClick = {
                             selectedItem = selectionOption
                             selectedOptionText = selectionOption.name
@@ -109,32 +156,43 @@ fun RadioGroup(
     isEnabled: Boolean = true,
     onItemSelected: (radioItem: RadioItem) -> Unit
 ) {
-    Row(Modifier.selectableGroup()) {
-        radioOptions.forEach { item ->
-            Row(
-                Modifier
-                    .height(56.dp)
-                    .selectable(
-                        selected = item == selectedOption,
-                        onClick = {
-                            onItemSelected(item)
-                        },
-                        role = Role.RadioButton
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        radioOptions.forEachIndexed { index, item ->
+            val isSelected = item == selectedOption
+            SegmentedButton(
+                selected = isSelected,
+                onClick = {
+                    if (isEnabled && item.enabled) {
+                        onItemSelected(item)
+                    }
+                },
+                enabled = isEnabled && item.enabled,
+                shape = SegmentedButtonDefaults.itemShape(
+                    index = index,
+                    count = radioOptions.size,
+                    baseShape = RoundedCornerShape(12.dp)
+                ),
+                border = SegmentedButtonDefaults.borderStroke(
+                    color = MaterialTheme.colorScheme.outlineVariant
+                ),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    activeBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant
+                ),
+                label = {
+                    Text(
+                        text = item.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(
-                    selected = item == selectedOption,
-                    onClick = null,
-                    enabled = isEnabled
-                )
-                Text(
-                    text = item.text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(start = 16.dp)
-                )
-            }
+                }
+            )
         }
     }
 }
@@ -143,15 +201,24 @@ fun RadioGroup(
 fun FilePickerTextField(
     modifier: Modifier = Modifier,
     initialText: String = "",
+    displayText: String? = null,
     label: String? = null,
     enabled: Boolean = true,
     supportingText: String? = null,
     onFileResult: (fileResult: PlatformFile) -> Unit = {},
-    fileType: PickerType = PickerType.File(),
-    selectionMode: PickerMode<PlatformFile> = PickerMode.Single,
-    pickerTitle: String? = null
+    fileType: FileKitType = FileKitType.File(),
+    pickerTitle: String? = null,
+    enableDragAndDrop: Boolean = false,
+    useDropZoneStyle: Boolean = false,
+    acceptedExtensions: List<String> = emptyList(),
+    dropHint: String? = null,
+    dropActiveText: String? = null,
+    onFilePathDropped: ((String) -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
+    clearContentDescription: String? = null
 ) {
     var text by remember { mutableStateOf(initialText) }
+    var isDraggingOver by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialText) {
         withMutableSnapshot {
@@ -159,14 +226,17 @@ fun FilePickerTextField(
         }
     }
 
+    val dialogSettings = remember(pickerTitle) {
+        createDialogSettings(pickerTitle)
+    }
+
     val pickerLauncher = rememberFilePickerLauncher(
-        mode = selectionMode,
         type = fileType,
-        title = pickerTitle
+        dialogSettings = dialogSettings
     ) { file ->
-        file?.let{
+        file?.let {
             onFileResult(it)
-            text = it.path ?: it.name
+            text = it.path.ifEmpty { it.name }
         }
     }
 
@@ -176,14 +246,146 @@ fun FilePickerTextField(
         }
     }
 
-    PickerOutlineTextField(
-        modifier = modifier,
-        text = text,
-        label = label,
-        supportingText = supportingText,
-        enabled = enabled,
-        clickAction = clickAction
-    )
+    val dropModifier = if (enableDragAndDrop && onFilePathDropped != null) {
+        Modifier.fileDropTarget(
+            enabled = enabled,
+            acceptedExtensions = acceptedExtensions,
+            onDraggingChanged = { isDraggingOver = it },
+            onFileDropped = { droppedPath ->
+                text = droppedPath
+                onFilePathDropped(droppedPath)
+            }
+        )
+    } else {
+        Modifier
+    }
+
+    if (useDropZoneStyle && enableDragAndDrop && onFilePathDropped != null) {
+        val borderColor by animateColorAsState(
+            targetValue = when {
+                isDraggingOver -> MaterialTheme.colorScheme.primary
+                text.isNotEmpty() -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                else -> MaterialTheme.colorScheme.outline
+            }
+        )
+        val containerColor by animateColorAsState(
+            targetValue = when {
+                isDraggingOver -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                else -> MaterialTheme.colorScheme.surfaceContainer
+            }
+        )
+
+        Surface(
+            modifier = modifier
+                .then(dropModifier)
+                .clickable(enabled = enabled, onClick = clickAction),
+            shape = RoundedCornerShape(14.dp),
+            color = containerColor,
+            border = BorderStroke(
+                width = if (isDraggingOver) 1.5.dp else 1.dp,
+                color = borderColor
+            )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 120.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 36.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isDraggingOver || text.isEmpty()) {
+                            Icons.Rounded.UploadFile
+                        } else {
+                            Icons.Rounded.FolderOpen
+                        },
+                        contentDescription = null,
+                        tint = if (isDraggingOver || text.isNotEmpty()) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Text(
+                        text = when {
+                            isDraggingOver && !dropActiveText.isNullOrEmpty() -> dropActiveText
+                            text.isNotEmpty() -> text.substringAfterLast('/').substringAfterLast('\\')
+                            !dropHint.isNullOrEmpty() -> dropHint
+                            else -> label.orEmpty()
+                        },
+                        style = if (text.isNotEmpty() || isDraggingOver) {
+                            MaterialTheme.typography.titleSmall
+                        } else {
+                            MaterialTheme.typography.bodyMedium
+                        },
+                        color = if (text.isNotEmpty() || isDraggingOver) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (text.isNotEmpty() && !isDraggingOver) {
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else if (!supportingText.isNullOrEmpty()) {
+                        Text(
+                            text = supportingText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                if (text.isNotEmpty() && !isDraggingOver && onClear != null) {
+                    IconButton(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .size(32.dp),
+                        enabled = enabled,
+                        onClick = {
+                            text = ""
+                            onClear()
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = clearContentDescription,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        val visibleText = if (text.isNotEmpty() && !displayText.isNullOrBlank()) displayText else text
+        PickerOutlineTextField(
+            modifier = modifier.then(dropModifier),
+            text = if (isDraggingOver && !dropActiveText.isNullOrEmpty()) dropActiveText else visibleText,
+            label = label,
+            placeholder = dropHint,
+            supportingText = supportingText,
+            enabled = enabled,
+            highlighted = isDraggingOver,
+            clickAction = clickAction
+        )
+    }
 }
 
 @Composable
@@ -191,9 +393,12 @@ fun DirectoryPickerTextField(
     modifier: Modifier = Modifier,
     initialText: String = "",
     label: String? = null,
+    placeholder: String? = null,
     supportingText: String? = null,
+    isError: Boolean = false,
     enabled: Boolean = true,
-    onDirectoryResult: (fileResult: PlatformDirectory) -> Unit = {},
+    leadingIcon: (@Composable () -> Unit)? = null,
+    onDirectoryResult: (fileResult: PlatformFile) -> Unit = {},
     pickerTitle: String? = null
 ) {
     var text by remember { mutableStateOf(initialText) }
@@ -204,12 +409,16 @@ fun DirectoryPickerTextField(
         }
     }
 
+    val dialogSettings = remember(pickerTitle) {
+        createDialogSettings(pickerTitle)
+    }
+
     val pickerLauncher = rememberDirectoryPickerLauncher(
-        title = pickerTitle
+        dialogSettings = dialogSettings
     ) { directory ->
         directory?.let {
             onDirectoryResult(it)
-            text = it.path ?: ""
+            text = it.path
         }
     }
 
@@ -223,8 +432,11 @@ fun DirectoryPickerTextField(
         modifier = modifier,
         text = text,
         label = label,
+        placeholder = placeholder,
         supportingText = supportingText,
+        isError = isError,
         enabled = enabled,
+        leadingIcon = leadingIcon,
         clickAction = clickAction
     )
 }
@@ -234,38 +446,51 @@ private fun PickerOutlineTextField(
     modifier: Modifier,
     text: String,
     label: String?,
+    placeholder: String? = null,
     supportingText: String? = null,
+    isError: Boolean = false,
     enabled: Boolean,
+    highlighted: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
     clickAction: () -> Unit
 ) {
-    var pickerText = text
-
     OutlinedTextField(
         modifier = modifier,
-        value = pickerText,
-        label = {
-            label?.let {
-                Text(it)
+        value = text,
+        label = label?.let { { Text(it) } },
+        placeholder = placeholder?.let {
+            {
+                Text(
+                    text = it,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         },
-        onValueChange = {
-            pickerText = it
-        },
+        onValueChange = {},
         maxLines = 1,
         singleLine = true,
         enabled = enabled,
         readOnly = true,
-        supportingText = {
-            supportingText?.let {
-                Text(it)
-            }
-        },
+        isError = isError,
+        shape = RoundedCornerShape(12.dp),
+        leadingIcon = leadingIcon,
+        supportingText = supportingText?.let { { Text(it) } },
         trailingIcon = {
-            Icon(
-                modifier = Modifier.clickable { clickAction() },
-                imageVector = Icons.Default.FolderOpen,
-                contentDescription = null
-            )
+            IconButton(
+                onClick = clickAction,
+                enabled = enabled
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FolderOpen,
+                    contentDescription = label,
+                    tint = when {
+                        isError -> MaterialTheme.colorScheme.error
+                        highlighted -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
         },
         interactionSource = remember { MutableInteractionSource() }
             .also { interactionSource ->
@@ -290,43 +515,78 @@ data class RadioItem(
     val id: String = Uuid.random().toHexString(),
     val text: String,
     val data: Any? = null,
-    var isSelected: Boolean = false
+    var isSelected: Boolean = false,
+    val enabled: Boolean = true
 )
 
-val aabInputType: PickerType = PickerType.File(
+val aabInputType: FileKitType = FileKitType.File(
     extensions = listOf("aab")
 )
 
-val keystoreInputType: PickerType = PickerType.File(
-    extensions = listOf("keystore", "jks")
+val keystoreInputType: FileKitType = FileKitType.File(
+    extensions = listOf("keystore", "jks", "p12", "pfx")
 )
 
 @Preview
 @Composable
 private fun SpinnerTextInputPreview() {
-    SpinnerTextInput(
-        title = "title",
-        items = listOf(SpinnerItem("aaaa", null), SpinnerItem("bbbb", null))
-    )
+    AabToApkTheme {
+        SpinnerTextInput(
+            title = "title",
+            items = listOf(SpinnerItem("aaaa", null), SpinnerItem("bbbb", null))
+        )
+    }
 }
 
 @Preview
 @Composable
 private fun RadioGroupPreview() {
-    RadioGroup(
-        radioOptions = listOf(
-            RadioItem(text = "APKS"),
-            RadioItem(text = "Universal APK")
-        ),
-        onItemSelected = {},
-        selectedOption = RadioItem(text = "APKS")
-    )
+    AabToApkTheme {
+        RadioGroup(
+            radioOptions = listOf(
+                RadioItem(text = "APKS"),
+                RadioItem(text = "Universal APK")
+            ),
+            onItemSelected = {},
+            selectedOption = RadioItem(text = "APKS")
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun RadioGroupDisabledOptionPreview() {
+    AabToApkTheme {
+        val universal = RadioItem(text = "Universal APK", isSelected = true)
+        RadioGroup(
+            radioOptions = listOf(
+                RadioItem(text = "APKS", enabled = false),
+                universal
+            ),
+            onItemSelected = {},
+            selectedOption = universal
+        )
+    }
 }
 
 @Preview
 @Composable
 private fun FilePickerTextFieldPreview() {
-    FilePickerTextField(
-        onFileResult = {}
-    )
+    AabToApkTheme {
+        FilePickerTextField(
+            onFileResult = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun DirectoryPickerTextFieldPreview() {
+    AabToApkTheme {
+        DirectoryPickerTextField(
+            initialText = "/home/user/Android/Sdk/platform-tools",
+            label = "ADB Dir Path",
+            onDirectoryResult = {}
+        )
+    }
 }

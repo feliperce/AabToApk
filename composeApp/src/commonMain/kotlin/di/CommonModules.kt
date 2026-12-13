@@ -30,5 +30,6 @@ internal val settingsModule = module {
 }
 
 internal val extractorModule = module {
-    single { ExtractorRepository(get()) }
+    single { ExtractorRepository(get(), get()) }
+    single { feature.extractor.domain.ExtractorUseCase(get(), get(), get()) }
 }

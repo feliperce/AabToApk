@@ -1,38 +1,67 @@
 package feature.nav.view
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.ui.graphics.vector.ImageVector
-import aabtoapk.composeapp.generated.resources.Res
-import aabtoapk.composeapp.generated.resources.extractor_title
-import aabtoapk.composeapp.generated.resources.settings_title
-import aabtoapk.composeapp.generated.resources.extractor_label
-import aabtoapk.composeapp.generated.resources.settings_label
-import org.jetbrains.compose.resources.stringResource
 
 sealed class Screen(val title: String, val route: String) {
     data object ExtractorScreen : Screen("AabToApk", "extractor")
+    data object HistoryScreen : Screen("History", "history")
     data object SettingsScreen : Screen("Settings", "settings")
 }
 
 data class BottomNavigationItem(
     val route: String,
     val icon: ImageVector,
+    val unselectedIcon: ImageVector,
     val iconContentDescription: String,
     val label: String
 )
 
-val bottomNavigationItems = listOf(
-    BottomNavigationItem(
-        route = Screen.ExtractorScreen.route,
-        icon = Icons.Default.SwapHoriz,
-        iconContentDescription = "Extractor",
-        label = "Extractor"
-    ),
-    BottomNavigationItem(
-        route = Screen.SettingsScreen.route,
-        icon = Icons.Filled.Settings,
-        iconContentDescription = "Settings",
-        label = "Settings"
+val bottomNavigationItems = if (shared.platform.isAndroid) {
+    listOf(
+        BottomNavigationItem(
+            route = Screen.ExtractorScreen.route,
+            icon = Icons.Rounded.Unarchive,
+            unselectedIcon = Icons.Outlined.Unarchive,
+            iconContentDescription = "Extractor",
+            label = "Extractor"
+        ),
+        BottomNavigationItem(
+            route = Screen.HistoryScreen.route,
+            icon = Icons.Rounded.History,
+            unselectedIcon = Icons.Outlined.History,
+            iconContentDescription = "History",
+            label = "History"
+        )
     )
-)
+} else {
+    listOf(
+        BottomNavigationItem(
+            route = Screen.ExtractorScreen.route,
+            icon = Icons.Rounded.Unarchive,
+            unselectedIcon = Icons.Outlined.Unarchive,
+            iconContentDescription = "Extractor",
+            label = "Extractor"
+        ),
+        BottomNavigationItem(
+            route = Screen.HistoryScreen.route,
+            icon = Icons.Rounded.History,
+            unselectedIcon = Icons.Outlined.History,
+            iconContentDescription = "History",
+            label = "History"
+        ),
+        BottomNavigationItem(
+            route = Screen.SettingsScreen.route,
+            icon = Icons.Rounded.Settings,
+            unselectedIcon = Icons.Outlined.Settings,
+            iconContentDescription = "Settings",
+            label = "Settings"
+        )
+    )
+}

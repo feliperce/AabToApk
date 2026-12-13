@@ -10,8 +10,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.tooling.preview.Preview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import ui.theme.AabToApkTheme
 
 @Composable
 fun TweenButton(
@@ -48,5 +50,16 @@ fun TweenButton(
                 }
             }
         }
+    }
+}
+
+@Preview
+@Composable
+private fun TweenButtonPreview() {
+    AabToApkTheme {
+        TweenButton(
+            text = "Extract",
+            onClick = {}
+        )
     }
 }
