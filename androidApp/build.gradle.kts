@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.feliperce.aabtoapk"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 4
-        versionName = "0.8.0"
+        versionCode = 5
+        versionName = "3.0.0"
     }
 
     packaging {
