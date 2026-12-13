@@ -12,20 +12,11 @@ AabToApk is a cross-platform tool that allows developers to extract and sign APK
 
 ## Screenshots
 
-### Desktop
-<p align="center">
-  <img src="docs/screenshots/desktop.png" alt="AabToApk Desktop" width="85%" />
-</p>
+| Desktop | Web | Android |
+| :---: | :---: | :---: |
+| <a href="docs/screenshots/desktop.png"><img src="docs/screenshots/desktop.png" alt="AabToApk Desktop" height="240" /></a> | <a href="docs/screenshots/web.png"><img src="docs/screenshots/web.png" alt="AabToApk Web" height="240" /></a> | <a href="docs/screenshots/android.png"><img src="docs/screenshots/android.png" alt="AabToApk Android" height="240" /></a> |
 
-### Web
-<p align="center">
-  <img src="docs/screenshots/web.png" alt="AabToApk Web" width="85%" />
-</p>
-
-### Android
-<p align="center">
-  <img src="docs/screenshots/android.png" alt="AabToApk Android" width="320" />
-</p>
+<sub>Click any screenshot to view it in full size.</sub>
 
 ## Features
 
